@@ -13,7 +13,7 @@
 //   bobotv:videos:<channelId>  shared video cache (one copy for all families)
 //   bobotv:lock:crawl:<id>     short lock so two families never crawl at once
 const c = require("./_crypto.cjs");
-const { cleanState, visibleCount, MAX_CHANNELS, MAX_BLOCKED, MAX_SAVED } = require("./_state.cjs");
+const { cleanState, visibleCount, lookup, MAX_CHANNELS, MAX_BLOCKED, MAX_SAVED } = require("./_state.cjs");
 
 const MAX_DEVICES = 5;
 const PAIR_TTL_S = 10 * 60;
@@ -79,9 +79,10 @@ async function newFamily(store, data) {
 // reach the feed, so the crawl skips them.
 function channelIds(state) {
   const out = [];
-  const hidden = (state && state.hidden) || [];
+  const seen = Object.create(null);
+  const hidden = lookup(state && state.hidden);
   ((state && state.added) || []).forEach(function (ch) {
-    if (ch && ch.id && out.indexOf(ch.id) < 0 && hidden.indexOf(ch.id) < 0) out.push(ch.id);
+    if (ch && ch.id && !seen[ch.id] && !hidden[ch.id]) { seen[ch.id] = true; out.push(ch.id); }
   });
   return out;
 }
@@ -104,8 +105,10 @@ async function unfollow(store, familyId, channelId) {
 async function updateFollows(store, familyId, before, after) {
   const a = channelIds(before);
   const b = channelIds(after);
-  for (const id of b) if (a.indexOf(id) < 0) await follow(store, familyId, id);
-  for (const id of a) if (b.indexOf(id) < 0) await unfollow(store, familyId, id);
+  const inA = lookup(a);
+  const inB = lookup(b);
+  for (const id of b) if (!inA[id]) await follow(store, familyId, id);
+  for (const id of a) if (!inB[id]) await unfollow(store, familyId, id);
 }
 
 async function cacheAgeMs(store, channelId, now) {
@@ -289,9 +292,25 @@ async function familyFor(store, auth) {
   return fam;
 }
 
-async function saveState(store, fam, body) {
+// One save per family at a time. Two saves that overlap could each compute
+// follows from a stale list and leave removed channels followed.
+const SAVE_LOCK_S = 15;
+
+async function saveState(store, famIn, body) {
   const next = cleanState(body);
   if (!next) throw new HttpError(400, "bad_body");
+  const lock = "bobotv:lock:save:" + famIn.id;
+  if (!(await store.setNX(lock, "1", SAVE_LOCK_S))) throw new HttpError(409, "busy");
+  try {
+    const fam = await loadFamily(store, famIn.id); // fresh copy, read under the lock
+    if (!fam) throw new HttpError(401, "unknown_device");
+    return await saveLocked(store, fam, next);
+  } finally {
+    await store.del(lock);
+  }
+}
+
+async function saveLocked(store, fam, next) {
   const before = { added: fam.data.added, hidden: fam.data.hidden };
   // A family already over a limit may still save, but never grow past it.
   const visible = visibleCount(next);

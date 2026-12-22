@@ -401,3 +401,34 @@ test("channel ids that are not YouTube UC ids are dropped from saved state and n
   assert.deepEqual(seen, [UC(2)]);
   assert.equal(all.body.crawled["bad&id"], "skipped");
 });
+
+test("a save with an oversized list is refused before any work", async () => {
+  const env = setup();
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const huge = [];
+  for (let i = 0; i < 1101; i++) huge.push({ id: UC(i), name: "x" });
+  const t = Date.now();
+  const r = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: huge, hidden: [] }));
+  assert.equal(r.code, 400);
+  assert.equal(r.body.error, "bad_body");
+  assert.ok(Date.now() - t < 500);
+});
+
+test("two saves from one family at the same moment: one waits (409 busy) and no removed channel stays followed", async () => {
+  const env = setup();
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const one = [UC(1), UC(2)].map((id) => ({ id, name: id }));
+  const two = [UC(3), UC(4)].map((id) => ({ id, name: id }));
+  const [r1, r2] = await Promise.all([
+    call(env.family, signed(a, "POST", "/api/family?action=save", { added: one, hidden: [] })),
+    call(env.family, signed(a, "POST", "/api/family?action=save", { added: two, hidden: [] }))
+  ]);
+  const codes = [r1.code, r2.code].sort();
+  assert.deepEqual(codes, [200, 409]);
+  assert.equal((r1.code === 409 ? r1 : r2).body.error, "busy");
+  const saved = (await call(env.family, signed(a, "GET", "/api/family"))).body.added.map((c) => c.id).sort();
+  assert.deepEqual((await env.store.smembers("bobotv:subscribed")).sort(), saved);
+  assert.equal(env.store.map.has("bobotv:lock:save:" + (await call(env.family, signed(a, "GET", "/api/family"))).body.familyId), false);
+});
