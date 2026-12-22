@@ -97,4 +97,5 @@ test("the error reporter sends the type only, once per 10 minutes, at most 10 pe
   assert.equal(bodies.length, 10);
   assert.equal(platformOf("and"), "android");
   assert.equal(platformOf("web"), "web");
+  assert.equal(platformOf("atv"), "androidtv");
 });

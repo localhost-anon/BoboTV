@@ -31,7 +31,7 @@ const CREATES_PER_IP_PER_DAY = 3;
 const JOIN_FAILS_PER_IP = 10;
 const JOIN_FAIL_WINDOW_S = 10 * 60;
 
-const DEVICE_ID = /^(tv|and|web)-[0-9a-f]{40}$/;
+const DEVICE_ID = /^(tv|and|atv|web)-[0-9a-f]{40}$/;
 const DEVICE_KEY = /^[0-9a-f]{64}$/;
 const FAMILY_ID = /^[0-9a-f]{32}$/;
 const CHANNEL_ID = /^UC[0-9A-Za-z_-]{20,24}$/;
@@ -48,7 +48,9 @@ function cleanName(name, fallback) {
   return s || fallback;
 }
 function kindOf(deviceId) { return deviceId.slice(0, deviceId.indexOf("-")); }
-function defaultName(kind) { return kind === "tv" ? "TV" : kind === "and" ? "Android phone" : "Browser"; }
+function defaultName(kind) {
+  return kind === "tv" ? "TV" : kind === "and" ? "Android phone" : kind === "atv" ? "Android TV" : "Browser";
+}
 
 function emptyData() { return { added: [], hidden: [], blockedVideos: [], limits: null, devices: [] }; }
 

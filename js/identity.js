@@ -59,7 +59,7 @@ export function readSeed(win) {
     kind = "web";
     try { if (store) { store.setItem(SEED_KEY, seed); store.setItem(KIND_KEY, kind); } } catch (e) { /* memory only */ }
   }
-  if (kind !== "tv" && kind !== "and") kind = "web";
+  if (kind !== "tv" && kind !== "and" && kind !== "atv") kind = "web";
   return { seed: seed, kind: kind };
 }
 
@@ -127,6 +127,7 @@ export function enrollmentBody(identity, extra) {
 export function defaultDeviceName(kind, userAgent) {
   if (kind === "tv") return "Samsung TV";
   if (kind === "and") return "Android phone";
+  if (kind === "atv") return "Android TV";
   var ua = String(userAgent || "");
   if (/iPad/.test(ua)) return "iPad";
   if (/iPhone/.test(ua)) return "iPhone";

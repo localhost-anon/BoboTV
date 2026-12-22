@@ -18,21 +18,22 @@ process.stdin.on("end", () => {
   try { j = JSON.parse(text); } catch (e) { process.stdout.write(safe(text) + "\n"); process.exit(1); }
   j = clean(j);
   if (j && j.error) { console.error("✗ " + j.error); process.exit(1); }
-  const k = (o) => `tv ${o.tv}  android ${o.and}  web ${o.web}`;
+  const k = (o) => `tv ${o.tv}  android ${o.and}  android-tv ${o.atv || 0}  web ${o.web}`;
   const pad = (s, n) => String(s).padEnd(n);
   const shortId = (id) => id.length > 16 ? id.slice(0, 16) + "…" : id;
   if (action === "stats") {
     console.log(`Families: ${j.totals.families}    Devices: ${j.totals.deviceCount} (${k(j.totals.devices)})`);
     console.log(`Active, last 7 days:  ${k(j.activeLast7Days)}`);
     console.log(`Active, last 30 days: ${k(j.activeLast30Days)}\n`);
-    console.log(pad("day", 12) + pad("active", 22) + pad("new families", 16) + pad("joined", 14) + pad("requests", 10) + "errors");
+    console.log(pad("day", 12) + pad("active", 22) + pad("new families", 18) + pad("joined", 16) + pad("requests", 10) + "errors");
     for (const d of j.days) {
       const a = d.active, n = d.newFamilies, jn = d.joinedDevices;
-      const sum = (o) => o.tv + o.and + o.web;
-      console.log(pad(d.day, 12) + pad(`${sum(a)} (${a.tv}/${a.and}/${a.web})`, 22) + pad(`${sum(n)} (${n.tv}/${n.and}/${n.web})`, 16) +
-        pad(`${sum(jn)} (${jn.tv}/${jn.and}/${jn.web})`, 14) + pad(d.requests, 10) + d.errors);
+      const sum = (o) => o.tv + o.and + (o.atv || 0) + o.web;
+      const f = (o) => `${sum(o)} (${o.tv}/${o.and}/${o.atv || 0}/${o.web})`;
+      console.log(pad(d.day, 12) + pad(f(a), 22) + pad(f(n), 18) +
+        pad(f(jn), 16) + pad(d.requests, 10) + d.errors);
     }
-    console.log("\n(tv/android/web)");
+    console.log("\n(tv/android/android-tv/web)");
   } else if (action === "errors") {
     console.log(`API answers with status 400+, last ${j.days} days (route status: count)`);
     if (!j.api.length) console.log("  none");

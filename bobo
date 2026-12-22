@@ -193,7 +193,7 @@ json_str() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"; 
 # Accepts a full device ID or a unique prefix from `bobo devices`.
 resolve_device() {
   local id="${1:-}"; [ -n "$id" ] || die "give a device ID (see bobo devices)"
-  if [[ "$id" =~ ^(tv|and|web)-[0-9a-f]{40}$ ]]; then echo "$id"; return; fi
+  if [[ "$id" =~ ^(tv|and|atv|web)-[0-9a-f]{40}$ ]]; then echo "$id"; return; fi
   local hits; hits="$(admin_post devices | python3 -c 'import json,sys; p=sys.argv[1]; print("\n".join(d["deviceId"] for d in json.load(sys.stdin)["devices"] if d["deviceId"].startswith(p.rstrip("…"))))' "$id")"
   [ -n "$hits" ] || die "no device starts with $id"
   [ "$(printf '%s\n' "$hits" | wc -l | tr -d ' ')" = "1" ] || die "more than one device starts with $id"
