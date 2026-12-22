@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an idea for Bobo TV.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or missing today? Who has the problem (child, parent, self-hoster)?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Kids' safety
+      options:
+        - label: The idea adds no search, links out, comments or related videos to the kids' screens.
+          required: true

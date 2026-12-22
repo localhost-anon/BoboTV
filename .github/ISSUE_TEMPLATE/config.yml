@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/localhost-anon/BoboTV/security/advisories/new
+    about: Report security problems privately, not in a public issue.
+  - name: Self-hosting help
+    url: https://github.com/localhost-anon/BoboTV#self-hosting
+    about: Read the self-hosting guide first.

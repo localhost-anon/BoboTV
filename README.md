@@ -388,14 +388,10 @@ the channel suggestions, provide `YOUTUBE_API_KEY` locally and run `./bobo sugge
 
 ### Contributing
 
-The target TV is a 2021 Samsung AU7000 running Tizen 6.0 and Chromium 76.
-Read [AGENTS.md](AGENTS.md) before changing the interface. Keep focus movement
-instant, use the shared focus ring and keep search inside Parents. Open an issue
-to discuss behavior changes. Run verification before submitting a pull request,
-and check UI changes with the browser suite and a physical remote when available.
-
-Keep `.env`, generated runtime settings, `.vercel/`, `dist-web/`, data
-backups and signing material out of version control.
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as
+[SECURITY.md](SECURITY.md) describes. Every pull request runs the web tests,
+the Android build, a secret scan and CodeQL.
 
 ### Roadmap
 
