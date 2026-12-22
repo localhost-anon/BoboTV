@@ -66,8 +66,8 @@ The server keeps a small amount of data so the operator can see how many
 families use Bobo TV, fix errors and stop abuse. It never leaves the
 deployment's own database and is not shared with anyone.
 
-- **Daily totals:** new families and joined devices per device kind (TV,
-  Android, browser), how many devices were active, and how many API answers
+- **Daily totals:** new families and joined devices per device kind (Samsung TV,
+  Android TV, Android phone or tablet, browser), how many devices were active, and how many API answers
   each route gave per status code. These are counts only. They are kept for
   400 days.
 - **Per-device activity:** for each device ID, the first and last time it was
