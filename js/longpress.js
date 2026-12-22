@@ -73,10 +73,24 @@ export function bindTilePress(tile, opts) {
   }
   tile.addEventListener("pointercancel", interrupted);
   tile.addEventListener("pointerleave", interrupted);
+  // Android TV WebViews send a second keydown about 400 ms into a held OK
+  // without the repeat flag. Count only the first keydown before a keyup,
+  // so the hold keeps its timer.
+  let keyHeld = false;
   tile.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.repeat) { e.preventDefault(); press.down(); }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (e.repeat || keyHeld) return;
+    keyHeld = true;
+    press.down();
   });
   tile.addEventListener("keyup", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); press.up(); }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    keyHeld = false;
+    press.up();
+  });
+  tile.addEventListener("blur", function () {
+    if (keyHeld) { keyHeld = false; press.cancel(); }
   });
 }
