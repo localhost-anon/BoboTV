@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not report a security problem here.** Use the [private report](https://github.com/localhost-anon/BoboTV/security/advisories/new) instead.
+        Do not post family codes, device IDs or screenshots that show a child.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Samsung TV (Tizen)
+        - Android app
+        - iPhone or iPad browser
+        - Desktop browser
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Model and version
+      description: For example "UA55AU7000, Tizen 6.0" or "Pixel 8, Android 15, app 1.0.0".
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Parents
+        2. ...
+  - type: dropdown
+    id: instance
+    attributes:
+      label: Which server
+      options:
+        - bobotv.pscloud.dev
+        - My own deployment
