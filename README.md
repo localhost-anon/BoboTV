@@ -10,6 +10,20 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/localhost-anon/BoboTV/stargazers"><img src="https://img.shields.io/github/stars/localhost-anon/BoboTV?style=flat&logo=github" alt="GitHub stars"></a>
+  <a href="https://github.com/localhost-anon/BoboTV/network/members"><img src="https://img.shields.io/github/forks/localhost-anon/BoboTV?style=flat&logo=github" alt="GitHub forks"></a>
+  <a href="https://github.com/localhost-anon/BoboTV/releases/latest"><img src="https://img.shields.io/github/v/release/localhost-anon/BoboTV?logo=github" alt="Latest release"></a>
+  <a href="https://github.com/localhost-anon/BoboTV/commits/main"><img src="https://img.shields.io/github/last-commit/localhost-anon/BoboTV?logo=github" alt="Last commit"></a>
+  <br>
+  <a href="https://github.com/localhost-anon/BoboTV/actions/workflows/ci.yml"><img src="https://github.com/localhost-anon/BoboTV/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/localhost-anon/BoboTV/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/localhost-anon/BoboTV/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
+  <a href="https://github.com/localhost-anon/BoboTV/releases/latest"><img src="https://img.shields.io/github/downloads/localhost-anon/BoboTV/total?logo=android&label=APK%20downloads" alt="APK downloads"></a>
+  <a href="#samsung-tv"><img src="https://img.shields.io/badge/platform-Tizen%20TV%20%7C%20Android%20%7C%20Web-4F46E5" alt="Platforms: Tizen TV, Android, Web"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
+</p>
+
+<p align="center">
   <a href="#screen-tour">Screen tour</a> ·
   <a href="#family-guide">Family guide</a> ·
   <a href="#self-hosting">Self-hosting</a> ·
