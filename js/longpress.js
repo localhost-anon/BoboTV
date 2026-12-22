@@ -40,7 +40,17 @@ export function createLongPress(opts) {
 // Pointer events cover touch, pen and mouse without replaying compatibility
 // mouse events after a tap. Leave native panning to the browser.
 export function bindTilePress(tile, opts) {
-  const press = createLongPress(opts);
+  let keyHeld = false;
+  const press = createLongPress({
+    thresholdMs: opts && opts.thresholdMs,
+    onShortPress: opts && opts.onShortPress,
+    onLongPress: function () {
+      // A held remote OK keeps sending keydowns after the menu opens. Keep
+      // them away from the menu until the key is released.
+      if (keyHeld) holdUntilKeyup(tile.ownerDocument);
+      if (opts && opts.onLongPress) opts.onLongPress();
+    }
+  });
   let pointer = null;
   let x, y;
   function cancel() {
@@ -76,7 +86,6 @@ export function bindTilePress(tile, opts) {
   // Android TV WebViews send a second keydown about 400 ms into a held OK
   // without the repeat flag. Count only the first keydown before a keyup,
   // so the hold keeps its timer.
-  let keyHeld = false;
   tile.addEventListener("keydown", function (e) {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -93,4 +102,23 @@ export function bindTilePress(tile, opts) {
   tile.addEventListener("blur", function () {
     if (keyHeld) { keyHeld = false; press.cancel(); }
   });
+}
+
+// Swallow Enter keydowns on the whole document until the next Enter keyup.
+export function holdUntilKeyup(doc) {
+  if (!doc || !doc.addEventListener) return;
+  function swallow(e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  function release(e) {
+    if (e.key !== "Enter") return;
+    doc.removeEventListener("keydown", swallow, true);
+    doc.removeEventListener("keypress", swallow, true);
+    doc.removeEventListener("keyup", release, true);
+  }
+  doc.addEventListener("keydown", swallow, true);
+  doc.addEventListener("keypress", swallow, true);
+  doc.addEventListener("keyup", release, true);
 }
