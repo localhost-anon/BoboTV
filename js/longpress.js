@@ -105,8 +105,10 @@ export function bindTilePress(tile, opts) {
 }
 
 // Swallow Enter keydowns on the whole document until the next Enter keyup.
+// The options object (not a bare `true`) removes reliably everywhere.
 export function holdUntilKeyup(doc) {
   if (!doc || !doc.addEventListener) return;
+  var capture = { capture: true };
   function swallow(e) {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -114,11 +116,11 @@ export function holdUntilKeyup(doc) {
   }
   function release(e) {
     if (e.key !== "Enter") return;
-    doc.removeEventListener("keydown", swallow, true);
-    doc.removeEventListener("keypress", swallow, true);
-    doc.removeEventListener("keyup", release, true);
+    doc.removeEventListener("keydown", swallow, capture);
+    doc.removeEventListener("keypress", swallow, capture);
+    doc.removeEventListener("keyup", release, capture);
   }
-  doc.addEventListener("keydown", swallow, true);
-  doc.addEventListener("keypress", swallow, true);
-  doc.addEventListener("keyup", release, true);
+  doc.addEventListener("keydown", swallow, capture);
+  doc.addEventListener("keypress", swallow, capture);
+  doc.addEventListener("keyup", release, capture);
 }
