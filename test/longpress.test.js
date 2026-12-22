@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLongPress, bindTilePress } from "../js/longpress.js";
+import { createLongPress, bindTilePress, holdUntilKeyup } from "../js/longpress.js";
 
 function wait(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms); });
@@ -100,4 +100,34 @@ test("a held OK key opens the menu even when a second keydown arrives without th
   await wait(40);
   key("keyup");
   assert.deepEqual(events, ["hold", "play"]);
+});
+
+test("after a held OK opens the menu, OK keydowns are swallowed until the key is released", async () => {
+  const doc = new EventTarget();
+  const tile = new EventTarget();
+  tile.ownerDocument = doc;
+  const menuPresses = [];
+  // Like the app, the menu starts listening when it opens.
+  bindTilePress(tile, { thresholdMs: 20, onShortPress() {}, onLongPress() {
+    doc.addEventListener("keydown", (e) => { if (e.key === "Enter") menuPresses.push("menu"); });
+  } });
+  function key(target, type) {
+    const ev = new Event(type, { cancelable: true });
+    ev.key = "Enter";
+    target.dispatchEvent(ev);
+    return ev;
+  }
+  key(tile, "keydown");
+  await wait(30); // menu opens
+  const repeat = key(doc, "keydown"); // the held key keeps repeating on the menu
+  assert.equal(repeat.defaultPrevented, true);
+  assert.deepEqual(menuPresses, []);
+  key(doc, "keyup"); // released
+  key(doc, "keydown"); // a new, deliberate press reaches the menu
+  assert.deepEqual(menuPresses, ["menu"]);
+});
+
+test("holdUntilKeyup ignores a missing document", () => {
+  holdUntilKeyup(null);
+  holdUntilKeyup({});
 });
