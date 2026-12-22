@@ -69,8 +69,14 @@ async function blockedSet(store, now) {
 }
 function forgetCache(store) { caches.delete(store); }
 
-async function isBlocked(store, deviceId, now) {
-  return !!(deviceId && (await blockedSet(store, now))[deviceId]);
+// opts.fresh reads the store directly (create and join are rare, so they see a
+// new block at once). Signed calls use the 60-second copy.
+async function isBlocked(store, deviceId, now, opts) {
+  if (!deviceId) return false;
+  if (opts && opts.fresh) {
+    try { return !!(await store.sismember("bobotv:blocked:devices", deviceId)); } catch (e) { /* fall back to the copy */ }
+  }
+  return !!(await blockedSet(store, now))[deviceId];
 }
 
 async function ipBlocked(store, ipHash) {

@@ -287,6 +287,20 @@ test("review notes and block reasons are stored without control or text-directio
   assert.ok(!/\u001b/.test(info.reason));
 });
 
+test("create and join see a new block at once, even while the 60-second copy is old", async () => {
+  const env = setup();
+  const owner = device("tv", 1);
+  await startFamily(env, owner);
+  const late = device("web", 2);
+  // Warm this server's copy of the block list before the block.
+  await call(env.feed, signed(owner, "GET", "/api/feed"));
+  // Another server (the admin function) adds the block.
+  await env.store.sadd("bobotv:blocked:devices", late.deviceId);
+  const j = await addDevice(env, owner, late);
+  assert.equal(j.code, 403);
+  assert.equal(j.body.error, "blocked");
+});
+
 test("every admin action refuses a request without the admin token", async () => {
   const env = setup();
   for (const action of ["stats", "errors", "devices", "device", "flagged", "reviews", "block", "unblock"]) {

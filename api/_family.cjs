@@ -182,7 +182,7 @@ function checkEnrollment(body) {
 // A blocked device, or any device on the IP a blocked device last used (for
 // 7 days), cannot start or join a family.
 async function checkNotBlocked(store, body, now, ipHash) {
-  if (await ops.isBlocked(store, body.deviceId, now) || await ops.ipBlocked(store, ipHash)) {
+  if (await ops.isBlocked(store, body.deviceId, now, { fresh: true }) || await ops.ipBlocked(store, ipHash)) {
     throw new HttpError(403, "blocked", { review: await ops.appealStatus(store, body.deviceId) });
   }
 }
