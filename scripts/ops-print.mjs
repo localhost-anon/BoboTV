@@ -1,11 +1,22 @@
 // Prints an /api/admin answer (JSON on stdin) as readable tables.
 // Usage: node scripts/ops-print.mjs <action>
 const action = process.argv[2] || "";
+// Server text can hold device-supplied notes: drop control, format and
+// text-direction characters before anything reaches the terminal.
+const UNSAFE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
+function safe(s) { return String(s).replace(UNSAFE, " "); }
+function clean(v) {
+  if (typeof v === "string") return safe(v);
+  if (Array.isArray(v)) return v.map(clean);
+  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[safe(k)] = clean(v[k]); return o; }
+  return v;
+}
 let text = "";
 process.stdin.on("data", (d) => { text += d; });
 process.stdin.on("end", () => {
   let j;
-  try { j = JSON.parse(text); } catch (e) { process.stdout.write(text + "\n"); process.exit(1); }
+  try { j = JSON.parse(text); } catch (e) { process.stdout.write(safe(text) + "\n"); process.exit(1); }
+  j = clean(j);
   if (j && j.error) { console.error("✗ " + j.error); process.exit(1); }
   const k = (o) => `tv ${o.tv}  android ${o.and}  web ${o.web}`;
   const pad = (s, n) => String(s).padEnd(n);

@@ -16,7 +16,8 @@
 //   bobotv:ops:rep:<deviceId>:<day>   app error reports today (limit 20)
 //   bobotv:blocked:devices            set of blocked device IDs
 //   bobotv:blocked:info:<deviceId>    {at, reason, ip}
-//   bobotv:blocked:ip:<ipHash>        "<deviceId>": no create or join for 7 days
+//   bobotv:blocked:ip:<ipHash>        set of blocked device IDs that last used this
+//                                     IP: no create or join while it has members (7 days)
 //   bobotv:appeal:<deviceId>          {deviceId, kind, message, at}, 30 days
 //   bobotv:appeals                    set of device IDs with an open review request
 const DAY_TTL_S = 400 * 86400;
@@ -40,6 +41,11 @@ const FLAG_AT = {
   forbidden: 10,      // crawl of channels the family does not follow, bad input
   app_error: 20       // app error reports from one device
 };
+
+// Control, format and text-direction characters can rewrite a terminal or hide
+// text. Free text from devices is stored without them.
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g;
+function cleanText(v, max) { return typeof v === "string" ? v.replace(UNSAFE, " ").replace(/\s+/g, " ").trim().slice(0, max) : ""; }
 
 function day(now) { return new Date(now).toISOString().slice(0, 10); }
 function dayBefore(now, n) { return day(now - n * 86400000); }
@@ -69,7 +75,7 @@ async function isBlocked(store, deviceId, now) {
 
 async function ipBlocked(store, ipHash) {
   if (!ipHash) return false;
-  try { return !!(await store.get("bobotv:blocked:ip:" + ipHash)); } catch (e) { return false; }
+  try { return (await store.scard("bobotv:blocked:ip:" + ipHash)) > 0; } catch (e) { return false; }
 }
 
 async function block(store, deviceId, reason, now) {
@@ -77,9 +83,12 @@ async function block(store, deviceId, reason, now) {
   const ip = rec.ip || "";
   await store.sadd("bobotv:blocked:devices", deviceId);
   await store.set("bobotv:blocked:info:" + deviceId, JSON.stringify({
-    at: new Date(now).toISOString(), reason: String(reason || "").slice(0, 200), ip: ip
+    at: new Date(now).toISOString(), reason: cleanText(String(reason || ""), 200), ip: ip
   }));
-  if (ip) await store.setEx("bobotv:blocked:ip:" + ip, deviceId, IP_BLOCK_S);
+  if (ip) {
+    await store.sadd("bobotv:blocked:ip:" + ip, deviceId);
+    await store.expire("bobotv:blocked:ip:" + ip, IP_BLOCK_S);
+  }
   await store.persist("bobotv:ops:dev:" + deviceId);
   forgetCache(store);
   return { ok: true, deviceId: deviceId, ipBlocked: !!ip, ipBlockDays: ip ? IP_BLOCK_S / 86400 : 0 };
@@ -91,7 +100,11 @@ async function unblock(store, deviceId) {
   try { ip = raw ? JSON.parse(raw).ip || "" : ""; } catch (e) { ip = ""; }
   await store.srem("bobotv:blocked:devices", deviceId);
   await store.del("bobotv:blocked:info:" + deviceId);
-  if (ip && await store.get("bobotv:blocked:ip:" + ip) === deviceId) await store.del("bobotv:blocked:ip:" + ip);
+  if (ip) {
+    // Lift the IP block only when no other blocked device used this IP.
+    await store.srem("bobotv:blocked:ip:" + ip, deviceId);
+    if ((await store.scard("bobotv:blocked:ip:" + ip)) === 0) await store.del("bobotv:blocked:ip:" + ip);
+  }
   await store.del("bobotv:appeal:" + deviceId);
   await store.srem("bobotv:appeals", deviceId);
   await store.expire("bobotv:ops:dev:" + deviceId, DEVICE_TTL_S);
@@ -102,7 +115,7 @@ async function unblock(store, deviceId) {
 // ---- review requests from blocked devices --------------------------------------
 // One open request per device. The message is optional plain text.
 async function fileAppeal(store, deviceId, message, now) {
-  const text = typeof message === "string" ? message.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, MAX_APPEAL) : "";
+  const text = cleanText(message, MAX_APPEAL);
   const kind = deviceId.slice(0, deviceId.indexOf("-"));
   const rec = JSON.stringify({ deviceId: deviceId, kind: kind, message: text, at: new Date(now).toISOString() });
   const fresh = await store.setNX("bobotv:appeal:" + deviceId, rec, APPEAL_TTL_S);
@@ -347,7 +360,7 @@ async function devices(store, now) {
 }
 
 module.exports = {
-  FLAG_AT, REPORTS_PER_DAY, IP_BLOCK_S, DEVICE_TTL_S, MAX_APPEAL,
+  FLAG_AT, REPORTS_PER_DAY, cleanText, IP_BLOCK_S, DEVICE_TTL_S, MAX_APPEAL,
   isBlocked, ipBlocked, block, unblock, forgetCache,
   fileAppeal, appealStatus, listAppeals,
   record, withOps, appError,

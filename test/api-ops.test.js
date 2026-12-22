@@ -256,6 +256,37 @@ test("an IP or device over an abuse threshold is flagged, not blocked", async ()
   assert.equal((env.store.sets.get("bobotv:blocked:devices") || new Set()).size, 0);
 });
 
+test("two blocked devices on one IP: unblocking one keeps the IP block until the other is unblocked", async () => {
+  const env = setup();
+  const a = device("web", 1);
+  const b = device("web", 2);
+  const ip = "198.51.100.20";
+  // Two families started from the same IP (say, two homes behind one carrier NAT).
+  await startFamily(env, a, ip);
+  await startFamily(env, b, ip);
+  await admin(env, "block", { deviceId: a.deviceId });
+  await admin(env, "block", { deviceId: b.deviceId });
+  const create = () => call(env.family, plain("POST", "/api/family?action=create", Object.assign({ name: "x" }, device("web", 99)), { "x-forwarded-for": ip }));
+
+  await admin(env, "unblock", { deviceId: a.deviceId });
+  assert.equal((await create()).body.error, "blocked", "b still holds the IP block");
+  await admin(env, "unblock", { deviceId: b.deviceId });
+  assert.equal((await create()).code, 200, "the IP block lifts with the last device");
+});
+
+test("review notes and block reasons are stored without control or text-direction characters", async () => {
+  const env = setup();
+  const tv = device("tv", 1);
+  await startFamily(env, tv);
+  await admin(env, "block", { deviceId: tv.deviceId, reason: "spam\u001b[2J" });
+  await call(env.report, signed(tv, "POST", "/api/report?action=review", { message: "hi\u001b[31m red\u202eevil\u200b\u0007" }));
+  const note = (await admin(env, "reviews")).body.reviews[0].message;
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e]/.test(note), JSON.stringify(note));
+  assert.match(note, /hi \[31m red evil/);
+  const info = JSON.parse(env.store.map.get("bobotv:blocked:info:" + tv.deviceId));
+  assert.ok(!/\u001b/.test(info.reason));
+});
+
 test("every admin action refuses a request without the admin token", async () => {
   const env = setup();
   for (const action of ["stats", "errors", "devices", "device", "flagged", "reviews", "block", "unblock"]) {
