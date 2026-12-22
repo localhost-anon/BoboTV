@@ -7,7 +7,7 @@ var MAX_PER_LAUNCH = 10;
 var REPEAT_MS = 10 * 60 * 1000;
 
 export function platformOf(kind) {
-  return kind === "tv" ? "tizen" : kind === "and" ? "android" : "web";
+  return kind === "tv" ? "tizen" : kind === "and" ? "android" : kind === "atv" ? "androidtv" : "web";
 }
 
 // opts: { send(body) -> Promise, platform, version, now }

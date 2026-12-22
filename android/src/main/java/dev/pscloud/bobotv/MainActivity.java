@@ -1,6 +1,8 @@
 package dev.pscloud.bobotv;
 
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -51,6 +53,14 @@ public final class MainActivity extends Activity {
         retry.setOnClickListener(v -> load());
 
         WebSettings settings = web.getSettings();
+        if (isTv()) {
+            // The web app lays itself out 1920 px wide on Android TV (js/launch.js);
+            // a wide viewport lets the WebView scale that page to the screen.
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(true);
+            web.setFocusable(true);
+            web.requestFocus();
+        }
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
@@ -103,10 +113,16 @@ public final class MainActivity extends Activity {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest((SEED_SALT + id).getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder();
             for (byte b : hash) hex.append(String.format("%02x", b));
-            return "#s=" + hex + "&k=and";
+            return "#s=" + hex + "&k=" + (isTv() ? "atv" : "and");
         } catch (Exception e) {
             return ""; // the web app then makes a random seed
         }
+    }
+
+    // Android TV (Leanback) devices report the television UI mode.
+    private boolean isTv() {
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        return ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
     }
 
     private static String withoutFragment(String url) {

@@ -150,10 +150,10 @@ test("create, join and signed requests update the daily counts by device kind", 
 
   const s = (await admin(env, "stats", { days: 3 })).body;
   assert.equal(s.totals.families, 2);
-  assert.deepEqual(s.totals.devices, { tv: 1, and: 1, web: 2 });
-  assert.deepEqual(s.activeLast7Days, { tv: 1, and: 1, web: 2 });
-  assert.deepEqual(s.days[0].newFamilies, { tv: 1, and: 0, web: 1 });
-  assert.deepEqual(s.days[0].joinedDevices, { tv: 0, and: 1, web: 1 });
+  assert.deepEqual(s.totals.devices, { tv: 1, and: 1, atv: 0, web: 2 });
+  assert.deepEqual(s.activeLast7Days, { tv: 1, and: 1, atv: 0, web: 2 });
+  assert.deepEqual(s.days[0].newFamilies, { tv: 1, and: 0, atv: 0, web: 1 });
+  assert.deepEqual(s.days[0].joinedDevices, { tv: 0, and: 1, atv: 0, web: 1 });
   assert.equal(s.days.length, 3);
 
   const rec = env.store.hashes.get("bobotv:ops:dev:" + tv.deviceId);
@@ -320,4 +320,19 @@ test("stats recording never breaks a request when the store fails", async () => 
   env.store.pipeline = async () => { throw new Error("down"); };
   const r = await call(env.feed, signed(tv, "GET", "/api/feed"));
   assert.equal(r.code, 200);
+});
+
+test("an Android TV joins as kind atv, is named Android TV and is counted on its own", async () => {
+  const env = setup();
+  const tv = device("tv", 1);
+  await startFamily(env, tv);
+  const atv = device("atv", 2);
+  const j = await addDevice(env, tv, atv);
+  assert.equal(j.code, 200, JSON.stringify(j.body));
+  assert.ok(j.body.devices.some((d) => d.kind === "atv" && d.name === "Android TV"));
+  assert.equal((await call(env.feed, signed(atv, "GET", "/api/feed"))).code, 200);
+  const s = (await admin(env, "stats", { days: 1 })).body;
+  assert.equal(s.totals.devices.atv, 1);
+  assert.equal(s.days[0].joinedDevices.atv, 1);
+  assert.equal(s.activeLast7Days.atv, 1);
 });

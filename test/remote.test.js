@@ -77,6 +77,7 @@ test("readSeed keeps a launcher seed and makes one random seed for a browser", (
 
 test("defaultDeviceName names the device kind", () => {
   assert.equal(defaultDeviceName("tv", ""), "Samsung TV");
+  assert.equal(defaultDeviceName("atv", "Mozilla/5.0 (Linux; Android 14; wv)"), "Android TV");
   assert.equal(defaultDeviceName("web", "Mozilla/5.0 (Linux; Android 15; SM-S938B) Mobile"), "Android phone");
   assert.equal(defaultDeviceName("web", "Mozilla/5.0 (Macintosh)"), "Mac");
 });

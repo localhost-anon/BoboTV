@@ -260,7 +260,7 @@ async function appError(store, deviceId, body, now) {
 
 // ---- admin views -------------------------------------------------------------------
 function countKinds(ids) {
-  const out = { tv: 0, and: 0, web: 0 };
+  const out = { tv: 0, and: 0, atv: 0, web: 0 };
   ids.forEach(function (id) { const k = id.slice(0, id.indexOf("-")); if (out[k] !== undefined) out[k]++; });
   return out;
 }
@@ -279,8 +279,8 @@ async function stats(store, now, days) {
     if (i >= n) continue;
     const h = await store.hgetall("bobotv:stats:day:" + d);
     let requests = 0; let errors = 0;
-    const created = { tv: 0, and: 0, web: 0 };
-    const joined = { tv: 0, and: 0, web: 0 };
+    const created = { tv: 0, and: 0, atv: 0, web: 0 };
+    const joined = { tv: 0, and: 0, atv: 0, web: 0 };
     Object.keys(h).forEach(function (f) {
       const parts = f.split(" ");
       const v = Number(h[f]) || 0;

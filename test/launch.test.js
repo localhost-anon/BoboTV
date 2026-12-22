@@ -44,3 +44,30 @@ test("a plain browser ignores a link seed, even with no seed stored", () => {
   assert.deepEqual(launch("#s=" + SEED_B + "&k=tv", WEBVIEW_UA), { seed: null, kind: null });
   assert.deepEqual(launch("#s=" + SEED_B, TIZEN_UA), { seed: null, kind: null });
 });
+
+// Runs launch.js with a document that has a viewport meta tag.
+function launchWithViewport(hash, ua, stored) {
+  const items = new Map(Object.entries(stored || {}));
+  const meta = { content: "width=device-width, initial-scale=1", setAttribute(k, v) { this[k] = v; } };
+  const win = {
+    location: { hash, pathname: "/index.html", search: "" },
+    navigator: { userAgent: ua },
+    localStorage: { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)) },
+    history: { replaceState() {} },
+    document: { querySelector: (sel) => (sel === 'meta[name="viewport"]' ? meta : null) }
+  };
+  vm.runInNewContext(SRC, { window: win });
+  return { kind: items.get("bobotv.kind") || null, viewport: meta.content };
+}
+
+test("an Android TV launch keeps kind atv and lays the page out 1920 px wide", () => {
+  const first = launchWithViewport("#s=" + SEED_A + "&k=atv", WEBVIEW_UA);
+  assert.equal(first.kind, "atv");
+  assert.equal(first.viewport, "width=1920, initial-scale=0.5");
+  // Later launch with no fragment: the stored kind still picks the TV layout.
+  assert.equal(launchWithViewport("", WEBVIEW_UA, { "bobotv.seed": SEED_A, "bobotv.kind": "atv" }).viewport, "width=1920, initial-scale=0.5");
+  // Phones and plain browsers keep the normal viewport.
+  assert.equal(launchWithViewport("#s=" + SEED_A + "&k=and", WEBVIEW_UA).viewport, "width=device-width, initial-scale=1");
+  assert.equal(launchWithViewport("#s=" + SEED_A + "&k=atv", CHROME_UA).viewport, "width=device-width, initial-scale=1");
+  assert.equal(launchWithViewport("#s=" + SEED_A + "&k=atv", CHROME_UA).kind, null);
+});
