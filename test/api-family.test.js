@@ -432,3 +432,24 @@ test("two saves from one family at the same moment: one waits (409 busy) and no 
   assert.deepEqual((await env.store.smembers("bobotv:subscribed")).sort(), saved);
   assert.equal(env.store.map.has("bobotv:lock:save:" + (await call(env.family, signed(a, "GET", "/api/family"))).body.familyId), false);
 });
+
+test("a device removed from its family cannot save, and a save never releases another save's lock", async () => {
+  const env = setup();
+  const owner = device("tv", 1);
+  const other = device("and", 2);
+  const fam = await startFamily(env, owner);
+  assert.equal((await addDevice(env, owner, other)).code, 200);
+  // Simulate removal landing after authentication: the family record no longer lists the device.
+  const auth = { familyId: fam.familyId, deviceId: other.deviceId };
+  const famApi = require("../api/_family.cjs");
+  const loaded = await famApi.loadFamily(env.store, fam.familyId);
+  await call(env.family, signed(owner, "POST", "/api/family?action=remove", { deviceId: other.deviceId }));
+  await assert.rejects(famApi.saveState(env.store, loaded, { added: [{ id: UC(1), name: "x" }], hidden: [] }, auth), (e) => e.code === "unknown_device");
+  assert.deepEqual(await env.store.smembers("bobotv:subscribed"), []);
+  // Another save's lock (different token) survives our release.
+  const lock = "bobotv:lock:save:" + fam.familyId;
+  const origSetNX = env.store.setNX;
+  env.store.setNX = async function (k, v, s) { const ok = await origSetNX.call(this, k, v, s); if (k === lock) env.store.map.set(lock, "someone-else"); return ok; };
+  await famApi.saveState(env.store, loaded, { added: [], hidden: [] }, { familyId: fam.familyId, deviceId: owner.deviceId });
+  assert.equal(env.store.map.get(lock), "someone-else");
+});

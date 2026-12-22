@@ -296,17 +296,21 @@ async function familyFor(store, auth) {
 // follows from a stale list and leave removed channels followed.
 const SAVE_LOCK_S = 15;
 
-async function saveState(store, famIn, body) {
+async function saveState(store, famIn, body, auth) {
   const next = cleanState(body);
   if (!next) throw new HttpError(400, "bad_body");
   const lock = "bobotv:lock:save:" + famIn.id;
-  if (!(await store.setNX(lock, "1", SAVE_LOCK_S))) throw new HttpError(409, "busy");
+  const token = c.randomId(8);
+  if (!(await store.setNX(lock, token, SAVE_LOCK_S))) throw new HttpError(409, "busy");
   try {
-    const fam = await loadFamily(store, famIn.id); // fresh copy, read under the lock
-    if (!fam) throw new HttpError(401, "unknown_device");
+    // Re-read the family and re-check membership under the lock, so a device
+    // removed a moment ago cannot finish one more save.
+    const fam = auth ? await familyFor(store, auth) : await loadFamily(store, famIn.id);
+    if (!fam || fam.id !== famIn.id) throw new HttpError(401, "unknown_device");
     return await saveLocked(store, fam, next);
   } finally {
-    await store.del(lock);
+    // Release only our own lock: if it expired and another save took it, keep theirs.
+    if (await store.get(lock) === token) await store.del(lock);
   }
 }
 
