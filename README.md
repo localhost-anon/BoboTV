@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Grown-ups pick the channels. Kids pick what’s on.</strong><br>
-  A family video player for Samsung Tizen TVs and web browsers, built for the remote in a child’s hand.
+  A family video player for Samsung TVs, Android phones and tablets, iPhones, iPads and web browsers, built for the remote in a child’s hand.
 </p>
 
 <p align="center">
@@ -19,15 +19,17 @@
   <a href="https://github.com/localhost-anon/BoboTV/actions/workflows/ci.yml"><img src="https://github.com/localhost-anon/BoboTV/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/localhost-anon/BoboTV/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/localhost-anon/BoboTV/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
   <a href="https://github.com/localhost-anon/BoboTV/releases/latest"><img src="https://img.shields.io/github/downloads/localhost-anon/BoboTV/total?logo=android&label=APK%20downloads" alt="APK downloads"></a>
-  <a href="#samsung-tv"><img src="https://img.shields.io/badge/platform-Tizen%20TV%20%7C%20Android%20%7C%20Web-4F46E5" alt="Platforms: Tizen TV, Android, Web"></a>
+  <a href="#samsung-tv"><img src="https://img.shields.io/badge/platform-Samsung%20TV%20%7C%20Android%20%7C%20iOS%20%7C%20Web-4F46E5" alt="Platforms: Samsung TV, Android, iOS, Web"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
 </p>
 
 <p align="center">
   <a href="#screen-tour">Screen tour</a> ·
   <a href="#family-guide">Family guide</a> ·
-  <a href="#self-hosting">Self-hosting</a> ·
   <a href="#samsung-tv">Samsung TV</a> ·
+  <a href="#android">Android</a> ·
+  <a href="#iphone-and-ipad">iPhone &amp; iPad</a> ·
+  <a href="#self-hosting">Self-hosting</a> ·
   <a href="#development">Development</a> ·
   <a href="PRIVACY.md">Privacy</a>
 </p>
@@ -318,6 +320,42 @@ Keep the package ID at exactly ten characters (`BoboTV0001`) and the profile
 set to `tv`. A mismatch can cause a Tizen parsing error.
 
 </details>
+
+## Android
+
+The Android app is for phones and tablets with Android 8.0 or newer. It opens
+the same app as the TV, with touch controls.
+
+1. On the phone or tablet, open the
+   [latest release](https://github.com/localhost-anon/BoboTV/releases/latest)
+   and download `BoboTV-<version>.apk`.
+2. Open the file. When Android asks, allow installs from your browser or file
+   manager.
+3. Open Bobo TV. Choose **Start a new family**, or **Join a family** with a
+   code from Parents → Devices on a device that is already in the family.
+
+**Updates:** install the new APK over the old one. The app keeps its device ID,
+so it stays in its family with its favorites and progress. Every release is
+signed with the same key; the release notes list the certificate fingerprint,
+so you can check a download with `apksigner verify --print-certs`.
+
+Full-screen video hides the system bars and follows the phone's rotation. To
+build the APK yourself, see [android/README.md](android/README.md).
+
+## iPhone and iPad
+
+There is no App Store app. Bobo TV runs in Safari, with the same features as on
+the TV.
+
+1. Open [bobotv.pscloud.dev](https://bobotv.pscloud.dev) (or your own
+   deployment) in Safari.
+2. Optional: tap **Share** → **Add to Home Screen** for a shortcut.
+3. Start a new family, or join one with a code from Parents → Devices.
+
+> **Open it at least once a week.** Safari can clear the data of a website you
+> have not opened for 7 days. Then the device shows the setup screen again and
+> must join its family with a new code. Channels and limits stay safe on the
+> server.
 
 ## How the feed works
 
