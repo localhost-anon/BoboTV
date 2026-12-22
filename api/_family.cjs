@@ -13,6 +13,7 @@
 //   bobotv:videos:<channelId>  shared video cache (one copy for all families)
 //   bobotv:lock:crawl:<id>     short lock so two families never crawl at once
 const c = require("./_crypto.cjs");
+const ops = require("./_ops.cjs");
 const { cleanState, visibleCount, lookup, MAX_CHANNELS, MAX_BLOCKED, MAX_SAVED } = require("./_state.cjs");
 
 const MAX_DEVICES = 5;
@@ -149,7 +150,10 @@ function bodyText(req) {
 }
 
 // Returns {deviceId, familyId, device} for a valid signature, else throws 401.
-async function authenticate(store, req, now) {
+// A blocked device gets 403 "blocked" after its signature checks out, so only
+// the real device learns that it is blocked. opts.allowBlocked lets a blocked
+// device through (to ask for a review).
+async function authenticate(store, req, now, opts) {
   const deviceId = header(req, "x-bobo-device");
   const time = header(req, "x-bobo-time");
   const sig = header(req, "x-bobo-sig");
@@ -161,12 +165,25 @@ async function authenticate(store, req, now) {
   const keyHex = c.decrypt(c.masterKey(), device.key);
   const expected = c.sign(keyHex, req.method, req.url, time, bodyText(req));
   if (!c.sameHex(expected, sig)) throw new HttpError(401, "bad_signature");
-  return { deviceId: deviceId, familyId: device.familyId, device: device };
+  if (req.boboOps) { req.boboOps.deviceId = deviceId; req.boboOps.familyId = device.familyId; }
+  const blocked = await ops.isBlocked(store, deviceId, now);
+  if (blocked && !(opts && opts.allowBlocked)) {
+    throw new HttpError(403, "blocked", { review: await ops.appealStatus(store, deviceId) });
+  }
+  return { deviceId: deviceId, familyId: device.familyId, device: device, blocked: blocked };
 }
 
 function checkEnrollment(body) {
   if (!body || !DEVICE_ID.test(body.deviceId || "") || !DEVICE_KEY.test(body.deviceKey || "")) {
     throw new HttpError(400, "bad_device");
+  }
+}
+
+// A blocked device, or any device on the IP a blocked device last used (for
+// 7 days), cannot start or join a family.
+async function checkNotBlocked(store, body, now, ipHash) {
+  if (await ops.isBlocked(store, body.deviceId, now) || await ops.ipBlocked(store, ipHash)) {
+    throw new HttpError(403, "blocked", { review: await ops.appealStatus(store, body.deviceId) });
   }
 }
 
@@ -222,6 +239,7 @@ function joinFailKey(ipHash, now) {
 // ---- actions -------------------------------------------------------------------
 async function createFamily(store, body, now, ipHash) {
   checkEnrollment(body);
+  await checkNotBlocked(store, body, now, ipHash);
   if (await store.get(deviceKeyName(body.deviceId))) throw new HttpError(409, "already_enrolled");
   const today = new Date(now).toISOString().slice(0, 10);
   if (ipHash) {
@@ -240,6 +258,7 @@ async function createFamily(store, body, now, ipHash) {
 
 async function joinFamily(store, body, now, ipHash) {
   checkEnrollment(body);
+  await checkNotBlocked(store, body, now, ipHash);
   const code = String(body.code || "");
   // Count the try before the code lookup, so tries sent at the same moment
   // cannot all pass the check. A successful join gives its count back, so the
@@ -410,7 +429,7 @@ async function familySummary(store, familyId) {
 }
 
 module.exports = {
-  MAX_DEVICES, CREATES_PER_IP_PER_DAY, JOIN_FAILS_PER_IP, FRESH_MS, UNFOLLOWED_TTL_S, HttpError, DEVICE_ID, FAMILY_ID, CHANNEL_ID,
+  MAX_DEVICES, CREATES_PER_IP_PER_DAY, DEVICE_KEY, JOIN_FAILS_PER_IP, FRESH_MS, UNFOLLOWED_TTL_S, HttpError, DEVICE_ID, FAMILY_ID, CHANNEL_ID,
   loadFamily, saveFamily, authenticate, createFamily, joinFamily, issueCode, familyFor,
   saveState, removeDevice, renameDevice, readDeviceData, writeDeviceData, publicState,
   ensureChannelCache, updateFollows, migrateHousehold, familySummary, PAIR_TTL_S

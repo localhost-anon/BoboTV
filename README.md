@@ -441,6 +441,29 @@ the channel suggestions, provide `YOUTUBE_API_KEY` locally and run `./bobo sugge
 | [test/](test/) · [scripts/](scripts/) | Unit tests, TV regressions and maintenance scripts |
 | [bobo](bobo) · [deploy-web.sh](deploy-web.sh) · [build-wgt.sh](build-wgt.sh) | Operations, production deployment and Tizen packaging |
 
+### Operations: adoption, errors and blocking
+
+The server counts adoption and errors in its own Redis database: no
+third-party analytics. Set `BOBOTV_ADMIN_TOKEN` (the same value as the Vercel
+environment variable) in `.env`, then:
+
+```bash
+./bobo stats 30      # families, devices, active devices and new families per day
+./bobo errors        # failed API answers per route and status, app error types
+./bobo flagged       # devices and IP hashes over an abuse threshold (hints only)
+./bobo devices       # every device seen in the last 30 days
+./bobo device tv-1a2b         # one device, by ID or a unique prefix
+./bobo block tv-1a2b "reason" # refuse every call; its last IP cannot create or join for 7 days
+./bobo reviews       # review requests that blocked devices sent from the app
+./bobo unblock tv-1a2b
+```
+
+Every API call except create and join is signed with the device's own key and
+names its device ID in `x-bobo-device`, so a block cannot be dodged by sending
+another device's ID. Create and join carry the device ID in the body. A block
+reaches every server within 60 seconds. See [PRIVACY.md](PRIVACY.md) for what
+is kept and for how long.
+
 ### Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the

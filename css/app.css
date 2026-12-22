@@ -2120,6 +2120,17 @@ html, body {
 .setup__status { min-height: 26px; margin: 14px 0 0; color: var(--pv-danger); font-size: 18px; }
 .setup__status:empty { display: block; }
 .setup__notice { color: var(--pv-danger); }
+/* Blocked device (js/blocked.js): above setup and everything else. */
+.blocked { z-index: 98; }
+.blocked__badge { background: var(--pv-danger); color: #fff; }
+.blocked__panel { max-width: 640px; }
+.blocked__note {
+  display: block; width: 100%; max-width: 520px; margin: 18px auto 0; padding: 12px 14px;
+  font: inherit; font-size: 18px; color: var(--ink); background: #fff;
+  border: 2px solid #CBD5E1; border-radius: 12px; resize: none;
+}
+.blocked__note:focus { border-color: var(--pv-indigo); box-shadow: var(--pv-ring-indigo); outline: none; }
+.blocked .blocked__status--ok { color: #C7D2FE; }
 .setup .parent__pad { width: 100%; }
 .parent__btn--danger { background: var(--pv-danger); color: #fff; }
 .parent__joincode {

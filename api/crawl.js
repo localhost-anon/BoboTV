@@ -8,6 +8,7 @@
 const kv = require("./_kv.cjs");
 const yt = require("./_youtube.cjs");
 const fam = require("./_family.cjs");
+const ops = require("./_ops.cjs");
 const c = require("./_crypto.cjs");
 
 function cronAllowed(req) {
@@ -23,7 +24,7 @@ function createHandler(deps) {
   const store = deps.store || kv.store;
   const crawl = deps.crawl || function (id) { return yt.crawlChannel(id); };
   const now = deps.now || function () { return Date.now(); };
-  return async function handler(req, res) {
+  return ops.withOps("crawl", async function handler(req, res) {
     if (req.method !== "GET" && req.method !== "POST") { res.status(405).json({ error: "method not allowed" }); return; }
     try {
       const q = req.query || {};
@@ -60,7 +61,7 @@ function createHandler(deps) {
       if (e instanceof fam.HttpError) { res.status(e.status).json(Object.assign({ error: e.code }, e.extra || {})); return; }
       res.status(500).json({ error: "server_error" });
     }
-  };
+  }, { store: store, now: now });
 }
 
 module.exports = createHandler();

@@ -17,6 +17,7 @@ const kv = require("./_kv.cjs");
 const rl = require("./_ratelimit.cjs");
 const fam = require("./_family.cjs");
 const c = require("./_crypto.cjs");
+const ops = require("./_ops.cjs");
 
 function parse(req) {
   const b = req.body;
@@ -39,7 +40,7 @@ function createHandler(deps) {
   const store = deps.store || kv.store;
   const now = deps.now || function () { return Date.now(); };
 
-  return async function handler(req, res) {
+  return ops.withOps("family", async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     try {
       const q = req.query || {};
@@ -47,8 +48,20 @@ function createHandler(deps) {
       const method = req.method;
       const t = now();
 
-      if (method === "POST" && action === "create") { res.status(200).json(await fam.createFamily(store, parse(req), t, ipHashOf(req))); return; }
-      if (method === "POST" && action === "join") { res.status(200).json(await fam.joinFamily(store, parse(req), t, ipHashOf(req))); return; }
+      if (method === "POST" && (action === "create" || action === "join")) {
+        const body = parse(req);
+        const ipHash = ipHashOf(req);
+        const claimed = String((body && body.deviceId) || "");
+        if (fam.DEVICE_ID.test(claimed)) {
+          Object.assign(req.boboOps, { claimed: claimed, kind: claimed.slice(0, claimed.indexOf("-")), enrolled: action, ipHash: ipHash });
+        }
+        const reply = action === "create"
+          ? await fam.createFamily(store, body, t, ipHash)
+          : await fam.joinFamily(store, body, t, ipHash);
+        req.boboOps.familyId = reply.familyId;
+        res.status(200).json(reply);
+        return;
+      }
 
       if (method === "POST" && (action === "migrate" || action === "summary" || action === "raw")) {
         if (!isAdmin(req)) throw new fam.HttpError(401, "unauthorized");
@@ -82,7 +95,7 @@ function createHandler(deps) {
       }
       res.status(500).json({ error: "server_error" });
     }
-  };
+  }, { store: store, now: now });
 }
 
 module.exports = createHandler();
