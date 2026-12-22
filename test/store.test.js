@@ -140,3 +140,17 @@ test("language-blocked ids are stored and read back; bad data reads as []", () =
   assert.deepEqual(loadLanguageBlocked(s), ["ok"]);
   saveLanguageBlocked({ setItem: function () { throw new Error("full"); } }, ["x"]);
 });
+
+test("atChannelLimit is true at 50 visible channels; hidden channels free a slot", async () => {
+  const { atChannelLimit, MAX_CHANNELS, CHANNEL_LIMIT_TEXT } = await import("../js/store.js");
+  const items = new Map();
+  const st = { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => items.set(k, String(v)), removeItem: (k) => items.delete(k) };
+  assert.equal(MAX_CHANNELS, 50);
+  for (let i = 1; i <= 49; i++) addChannel(st, { id: "UC" + String(i).padStart(22, "0"), name: "c" + i });
+  assert.equal(atChannelLimit([], st), false);
+  addChannel(st, { id: "UC" + String(50).padStart(22, "0"), name: "c50" });
+  assert.equal(atChannelLimit([], st), true);
+  hideChannel(st, "UC" + String(1).padStart(22, "0"));
+  assert.equal(atChannelLimit([], st), false);
+  assert.equal(CHANNEL_LIMIT_TEXT, "You can add up to 50 channels. Remove one first.");
+});

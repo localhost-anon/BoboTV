@@ -13,7 +13,7 @@
 //   bobotv:videos:<channelId>  shared video cache (one copy for all families)
 //   bobotv:lock:crawl:<id>     short lock so two families never crawl at once
 const c = require("./_crypto.cjs");
-const { cleanState } = require("./_state.cjs");
+const { cleanState, visibleCount, lookup, MAX_CHANNELS, MAX_BLOCKED, MAX_SAVED } = require("./_state.cjs");
 
 const MAX_DEVICES = 5;
 const PAIR_TTL_S = 10 * 60;
@@ -75,9 +75,15 @@ async function newFamily(store, data) {
 }
 
 // ---- followers and the shared cache -----------------------------------------
+// The channels a family follows: added and not hidden. Hidden channels never
+// reach the feed, so the crawl skips them.
 function channelIds(state) {
   const out = [];
-  ((state && state.added) || []).forEach(function (ch) { if (ch && ch.id && out.indexOf(ch.id) < 0) out.push(ch.id); });
+  const seen = Object.create(null);
+  const hidden = lookup(state && state.hidden);
+  ((state && state.added) || []).forEach(function (ch) {
+    if (ch && ch.id && !seen[ch.id] && !hidden[ch.id]) { seen[ch.id] = true; out.push(ch.id); }
+  });
   return out;
 }
 
@@ -99,8 +105,10 @@ async function unfollow(store, familyId, channelId) {
 async function updateFollows(store, familyId, before, after) {
   const a = channelIds(before);
   const b = channelIds(after);
-  for (const id of b) if (a.indexOf(id) < 0) await follow(store, familyId, id);
-  for (const id of a) if (b.indexOf(id) < 0) await unfollow(store, familyId, id);
+  const inA = lookup(a);
+  const inB = lookup(b);
+  for (const id of b) if (!inA[id]) await follow(store, familyId, id);
+  for (const id of a) if (!inB[id]) await unfollow(store, familyId, id);
 }
 
 async function cacheAgeMs(store, channelId, now) {
@@ -233,19 +241,29 @@ async function createFamily(store, body, now, ipHash) {
 async function joinFamily(store, body, now, ipHash) {
   checkEnrollment(body);
   const code = String(body.code || "");
+  // Count the try before the code lookup, so tries sent at the same moment
+  // cannot all pass the check. A successful join gives its count back, so the
+  // limits apply to wrong codes only.
   const ipKey = ipHash ? joinFailKey(ipHash, now) : null;
-  if (ipKey && await ipCount(store, ipKey) >= JOIN_FAILS_PER_IP) throw new HttpError(429, "too_many_attempts");
-  const minute = "bobotv:rl:joinfail:" + Math.floor(now / 60000);
-  if (Number(await store.get(minute) || 0) >= JOIN_FAILS_PER_MIN) throw new HttpError(429, "too_many_attempts");
-  const familyId = /^[0-9]{6}$/.test(code) ? await store.get("bobotv:pair:" + code) : null;
-  if (!familyId) {
-    const n = await store.incr(minute);
-    if (n === 1) await store.expire(minute, 120);
-    if (ipKey) await ipCount(store, ipKey, JOIN_FAIL_WINDOW_S + 60, true);
-    throw new HttpError(404, "bad_code");
+  if (ipKey && await ipCount(store, ipKey, JOIN_FAIL_WINDOW_S + 60, true) > JOIN_FAILS_PER_IP) {
+    throw new HttpError(429, "too_many_attempts");
   }
+  const minute = "bobotv:rl:joinfail:" + Math.floor(now / 60000);
+  const tries = await store.incr(minute);
+  if (tries === 1) await store.expire(minute, 120);
+  if (tries > JOIN_FAILS_PER_MIN) throw new HttpError(429, "too_many_attempts");
+  const familyId = /^[0-9]{6}$/.test(code) ? await store.get("bobotv:pair:" + code) : null;
+  if (!familyId) throw new HttpError(404, "bad_code");
   const fam = await loadFamily(store, familyId);
   if (!fam) throw new HttpError(404, "bad_code");
+  // An enrolled device ID may join again only with its own key. Otherwise
+  // anyone who learned the ID could pull the device out of its family.
+  const enrolled = await store.get(deviceKeyName(body.deviceId));
+  if (enrolled) {
+    let same = false;
+    try { same = c.sameHex(c.decrypt(c.masterKey(), JSON.parse(enrolled).key), body.deviceKey); } catch (e) { same = false; }
+    if (!same) throw new HttpError(409, "device_taken");
+  }
   const members = (fam.data.devices || []).filter(function (d) { return d.id !== body.deviceId; });
   if (members.length >= MAX_DEVICES) throw new HttpError(409, "family_full", { maxDevices: MAX_DEVICES });
   await store.del("bobotv:pair:" + code); // single use
@@ -253,6 +271,7 @@ async function joinFamily(store, body, now, ipHash) {
   const fresh = await loadFamily(store, familyId); // reload: leaving may have saved it
   await registerDevice(store, fresh, body, now);
   await saveFamily(store, fresh);
+  try { await store.decr(minute); if (ipKey) await store.decr(ipKey); } catch (e) { /* the window expires anyway */ }
   return publicState(fresh, body.deviceId);
 }
 
@@ -273,10 +292,34 @@ async function familyFor(store, auth) {
   return fam;
 }
 
-async function saveState(store, fam, body) {
+// One save per family at a time. Two saves that overlap could each compute
+// follows from a stale list and leave removed channels followed.
+const SAVE_LOCK_S = 15;
+
+async function saveState(store, famIn, body) {
   const next = cleanState(body);
   if (!next) throw new HttpError(400, "bad_body");
-  const before = { added: fam.data.added };
+  const lock = "bobotv:lock:save:" + famIn.id;
+  if (!(await store.setNX(lock, "1", SAVE_LOCK_S))) throw new HttpError(409, "busy");
+  try {
+    const fam = await loadFamily(store, famIn.id); // fresh copy, read under the lock
+    if (!fam) throw new HttpError(401, "unknown_device");
+    return await saveLocked(store, fam, next);
+  } finally {
+    await store.del(lock);
+  }
+}
+
+async function saveLocked(store, fam, next) {
+  const before = { added: fam.data.added, hidden: fam.data.hidden };
+  // A family already over a limit may still save, but never grow past it.
+  const visible = visibleCount(next);
+  if (visible > MAX_CHANNELS && visible > visibleCount(before)) {
+    throw new HttpError(409, "channel_limit", { maxChannels: MAX_CHANNELS });
+  }
+  if (next.added.length > MAX_SAVED || next.hidden.length > MAX_BLOCKED || next.blockedVideos.length > MAX_BLOCKED) {
+    throw new HttpError(409, "list_limit", { maxBlocked: MAX_BLOCKED });
+  }
   fam.data.added = next.added;
   fam.data.hidden = next.hidden;
   fam.data.blockedVideos = next.blockedVideos;

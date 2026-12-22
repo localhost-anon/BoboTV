@@ -335,6 +335,9 @@ channel refreshes. Playback streams through YouTube’s player.
 the deployment allows 200. One IP can enter 10 wrong join codes per 10 minutes,
 and the deployment allows 20 per minute. If the counter store is down, the
 per-IP checks let the request through and the deployment-wide caps still apply.
+A family can show up to 50 channels and block up to 500 channels and
+500 videos. Only visible channels are crawled, and a removed channel stops
+being crawled.
 
 ## Troubleshooting
 

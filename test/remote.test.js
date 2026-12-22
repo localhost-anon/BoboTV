@@ -127,3 +127,13 @@ test("a device joins with a code, then its signed requests pass the server check
   assert.equal(r.status, 401);
   assert.equal(r.body.error, "unknown_device");
 });
+
+test("saveRemote tries once more after a 409 (another save still running)", async () => {
+  let calls = 0;
+  const ok = await saveRemote({ added: [], hidden: [] }, async () => { calls++; return calls === 1 ? { ok: false, status: 409 } : { ok: true, status: 200 }; });
+  assert.equal(ok, true);
+  assert.equal(calls, 2);
+  calls = 0;
+  assert.equal(await saveRemote({}, async () => { calls++; return { ok: false, status: 409 }; }), false);
+  assert.equal(calls, 2);
+});

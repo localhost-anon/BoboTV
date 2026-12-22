@@ -1,5 +1,5 @@
 // js/parent.js
-import { effectiveChannels, addChannel, hideChannel, unhide, loadConfig, saveConfig, readState, loadBlockedVideos, unblockVideo } from "./store.js";
+import { effectiveChannels, addChannel, hideChannel, unhide, loadConfig, saveConfig, readState, loadBlockedVideos, unblockVideo, atChannelLimit, CHANNEL_LIMIT_TEXT } from "./store.js";
 import { defaultConfig, overrideRemaining } from "./limits.js";
 import { arrowDirection, nextByDirection } from "./spatial.js";
 import { filterSuggestions } from "./suggest.js";
@@ -724,7 +724,9 @@ function showManager(container, opts) {
         row.appendChild(copy);
         const rm = el("button", "parent__btn parent__btn--sm", "Unblock");
         rm.addEventListener("click", function () {
+          if (atChannelLimit(opts.baked, opts.storage)) { copy.lastChild.textContent = CHANNEL_LIMIT_TEXT; return; }
           unhide(opts.storage, id);
+          if (opts.requestCrawl) opts.requestCrawl(id);
           if (opts.persist) opts.persist();
           if (opts.onChannelsChanged) opts.onChannelsChanged();
           refreshCurrent();
@@ -806,6 +808,7 @@ function showManager(container, opts) {
       var id = m[1];
       var have = effectiveChannels(opts.baked, opts.storage).map(function (c) { return c.id; });
       if (have.indexOf(id) !== -1) { note.textContent = "That channel is already added."; return; }
+      if (atChannelLimit(opts.baked, opts.storage)) { note.textContent = CHANNEL_LIMIT_TEXT; return; }
       addChannel(opts.storage, { id: id, name: id });
       if (opts.requestCrawl) opts.requestCrawl(id);
       if (opts.persist) opts.persist();
@@ -846,6 +849,7 @@ function showManager(container, opts) {
     tile.appendChild(el("span", "parent__tilename", ch.name));
     tile.addEventListener("click", function () {
       if (tile.classList.contains("parent__tile--busy")) return;
+      if (atChannelLimit(opts.baked, opts.storage)) { status.textContent = CHANNEL_LIMIT_TEXT; return; }
       tile.classList.add("parent__tile--busy");      // CSS shows a spinner + dims
       addChannel(opts.storage, { id: ch.id, name: ch.name });
       // Fire-and-forget: crawl this channel's videos into the cache in the
