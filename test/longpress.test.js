@@ -79,3 +79,25 @@ test("tile swipes cancel playback and holds, even after reversing direction", as
   send("pointerup");
   assert.deepEqual(events, ["play", "hold"]);
 });
+
+test("a held OK key opens the menu even when a second keydown arrives without the repeat flag", async () => {
+  const tile = new EventTarget();
+  const events = [];
+  bindTilePress(tile, { thresholdMs: 30, onShortPress: () => events.push("play"), onLongPress: () => events.push("hold") });
+  function key(type) { tile.dispatchEvent(Object.assign(new Event(type), { key: "Enter", repeat: false, preventDefault() {} })); }
+  key("keydown");
+  await wait(15);
+  key("keydown"); // Android TV WebView sends this about 400 ms into a hold
+  await wait(25);
+  key("keyup");
+  assert.deepEqual(events, ["hold"]);
+  key("keydown");
+  key("keyup");
+  assert.deepEqual(events, ["hold", "play"]);
+  // Focus leaving mid-press drops the pending press.
+  key("keydown");
+  tile.dispatchEvent(new Event("blur"));
+  await wait(40);
+  key("keyup");
+  assert.deepEqual(events, ["hold", "play"]);
+});
