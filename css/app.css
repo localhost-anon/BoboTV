@@ -1,0 +1,2192 @@
+/* ============================================================
+   Bobo TV — playful "building-blocks" 10-foot TV UI
+   Targets Tizen 6.0 WebKit (Chromium ~85): no aspect-ratio,
+   no :has(); uses padding-hack ratios + -webkit-line-clamp.
+   ============================================================ */
+
+/* ----- Self-hosted Poppins (latin subset, woff2; no external CDN fetch).
+   woff2 is supported on Chromium 76; font-display:swap renders system text
+   first so glyph load never blanks the screen on the low-end TV. ----- */
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/poppins-400.woff2) format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url(../fonts/poppins-500.woff2) format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url(../fonts/poppins-600.woff2) format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/poppins-700.woff2) format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 800; font-display: swap; src: url(../fonts/poppins-800.woff2) format("woff2"); }
+
+:root {
+  /* ============================================================
+     DESIGN TOKENS — single source of truth.
+     P0 (foundation): token VALUES match the current dark theme, so
+     there is zero visual change. The light "kids" palette flip happens
+     in P1 by editing only these values. See
+     docs/superpowers/specs/2026-06-25-ui-redesign-design.md.
+     ============================================================ */
+
+  /* — Color · neutrals & surfaces (P1: light "kids" palette) — */
+  --bg: #DCE7F7;            /* soft periwinkle app bg — tinted enough to read as
+                              non-white on TV panels, so white cards separate */
+  --bg-2: #C7D7F0;          /* deeper tint for any gradient base */
+  --surface: #FFFFFF;       /* cards, sheets, inputs */
+  --surface-2: #F1F5FD;     /* muted / inset surfaces */
+  --surface-3: #E2E8F0;     /* thumbnail placeholder / deepest inset */
+  --ink: #1E293B;           /* primary text — unified with --pv-ink */
+  --ink-soft: #64748B;      /* secondary text — unified with --pv-ink-soft */
+  --border: #E4ECFC;        /* hairline card edges */
+  --border-strong: #CBD5E1; /* stronger dividers */
+
+  /* — Color · accent & semantic — */
+  /* UNIFIED PALETTE — one primary (indigo) + one CTA (orange). Retired the old
+     trust-blue #2563EB and amber #F59E0B as primaries so the whole app speaks
+     one language. --pop-1/-2 stay defined only as an optional curated "fun"
+     accent set (not used for chrome). */
+  --accent: #4F46E5;        /* PRIMARY indigo — buttons, links, active states */
+  --on-accent: #FFFFFF;     /* text on indigo/orange */
+  --accent-2: #F97316;      /* CTA / warm accent — unified orange */
+  --focus: #4F46E5;         /* focus ring = primary indigo (matches parent area) */
+  --pop-1: #EC4899;         /* fun pink — curated playful accent only */
+  --pop-2: #14B8A6;         /* teal — curated playful accent only */
+  --pop-3: #F97316;         /* warm orange — unified with CTA */
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+  --safe: #16A34A;
+
+  /* — Calm full-screen surface (bedtime / "all done" — intentionally a soft
+     twilight so the end-of-session feels winding-down, not jarring) — */
+  --calm-bg: #10243E;
+  --calm-ink: #FFFFFF;
+  --scrim: rgba(8, 12, 28, 0.62);  /* dark scrim behind modals/pauses */
+
+  /* — Shape — */
+  --r-sm: 10px; --r-md: 16px; --r-lg: 22px; --r-xl: 28px; --r-pill: 999px;
+  --bw: 1px; --bw-card: 3px; --bw-focus: 4px;
+
+  /* — Spacing (4 / 8 scale) — */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+
+  /* — Elevation · ONE static shadow (never animated — TV GPU) — */
+  --shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+
+  /* — Motion (small, purposeful only) — */
+  --dur-fast: 120ms; --dur: 200ms; --ease-out: ease-out;
+
+  /* — Type · self-hosted Poppins (matches the design), system-font fallback
+     until the woff2 swaps in (font-display:swap) — */
+  --font-display: "Poppins", "Trebuchet MS", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Poppins", "Trebuchet MS", system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* — Legacy aliases: existing rules now resolve through tokens (same values) — */
+  --bg-top: var(--bg);
+  --bg-bottom: var(--bg-2);
+  --card: var(--surface);
+  --card-edge: var(--border);
+  --display: var(--font-display);
+  --body: var(--font-body);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--body);
+  /* Solid background — gradients force a full-viewport repaint on every scroll
+     step on the TV engine. A flat color composites for free. */
+  background: var(--bg-top);
+}
+
+#app { position: relative; z-index: 1; height: 100vh; display: flex; flex-direction: column; }
+
+.hidden { display: none !important; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 56px 18px;
+  flex: 0 0 auto;
+}
+.brand { display: flex; align-items: center; }
+.brand > * + * { margin-left: 20px; } /* flex gap unsupported on TV Chromium 76 */
+.brand__badge {
+  width: 76px; height: 76px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 22px;
+  background: linear-gradient(150deg, var(--pv-indigo), var(--pv-orange));
+  box-shadow: 0 12px 28px rgba(79, 70, 229, 0.35);
+  transform: rotate(-6deg);
+}
+.brand__triangle {
+  width: 0; height: 0;
+  border-style: solid;
+  border-width: 18px 0 18px 30px;
+  border-color: transparent transparent transparent #fff;
+  margin-left: 6px;
+}
+.brand__name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 56px;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+.brand__name-accent { color: var(--pv-indigo); }
+.topbar__hint {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 30px;
+  color: var(--ink-soft);
+}
+.topbar__star { color: var(--focus); }
+
+/* ---------- Feed grid ---------- */
+.feed {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  /* Explicit row height = thumbnail height + room for the 2-line title and
+     channel pill. Decoupled from content intrinsic sizing on purpose: a grid
+     item with overflow:hidden inside a definite-height flex container makes
+     Chromium under-size auto rows, collapsing the tiles. */
+  grid-auto-rows: calc(12.5vw + 168px);
+  gap: 40px 36px;
+  padding: 28px 56px 64px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  align-content: start;
+  -webkit-overflow-scrolling: touch;
+  transform: translateZ(0); /* composite the scroll container on the GPU */
+}
+
+/* ---------- Tiles ---------- */
+.tile {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+}
+
+.tile__thumb {
+  position: relative;
+  width: 100%;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.tile__thumb img {
+  /* In-flow image with a definite height defines the thumb height reliably.
+     (A definite height on an absolutely-positioned child is NOT counted during
+     grid row intrinsic sizing on Chromium, which collapsed the row; and
+     aspect-ratio is unsupported on Tizen 6.0 / Chromium 85.)
+     ~16:9 at 1920px, scales down on smaller viewports; crops thumbnail bars. */
+  display: block;
+  width: 100%;
+  height: 12.5vw; /* ~240px at 1920; clamp()/min()/max() unsupported on Chromium 76 */
+  object-fit: cover;
+}
+/* A 4:3 YouTube thumbnail (sddefault) has black bars above and below the 16:9
+   picture. Make the image one third taller than the thumb box and pull it up
+   and down by the bar height; the box (overflow: hidden) clips the bars. */
+.tile .tile__thumb img.thumb--sd,
+.browse__cardcrop .browse__cardthumb.thumb--sd {
+  height: calc(var(--thumb) * 1.3334);
+  margin-top: calc(var(--thumb) * -0.1667);
+  margin-bottom: calc(var(--thumb) * -0.1667);
+}
+.browse__cardcrop { overflow: hidden; border-radius: .88vw; }
+/* play glyph that appears on focus */
+.tile__play {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 84px; height: 84px;
+  margin: -42px 0 0 -42px;
+  border-radius: 50%;
+  background: rgba(22, 13, 51, 0.55);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.85) inset;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.tile__play::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 0; height: 0;
+  border-style: solid;
+  border-width: 16px 0 16px 26px;
+  border-color: transparent transparent transparent #fff;
+  transform: translate(-40%, -50%);
+}
+
+/* total-duration badge, bottom-right of the thumbnail (solid colors only) */
+.tile__dur {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  border-radius: 6px;
+  line-height: 1.3;
+}
+
+.tile__thumb { margin-bottom: 24px; }
+.tile__body { padding: 0 20px 24px; }
+.title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.22;
+  /* clamp to two lines */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 64px;
+}
+.tile__channel {
+  margin-top: 12px;
+  display: inline-block;
+  font-family: var(--body);
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--pv-indigo);
+  background: var(--pv-indigo-soft);
+  padding: 5px 16px;
+  border-radius: 999px;
+}
+
+/* ---------- Focus (D-pad / TV remote) ---------- */
+.tile:focus .tile__play,
+.tile:hover .tile__play {
+  opacity: 1;
+}
+
+/* ---------- Player ---------- */
+.player { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #000; z-index: 50; }
+.player iframe { width: 100%; height: 100%; border: 0; }
+
+/* ---------- Quick block overlay ---------- */
+.quick-block {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 55;
+  background: rgba(10, 8, 22, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+}
+.quick-block__panel {
+  width: 640px;
+  max-width: 92%;
+  border-radius: 28px;
+  padding: 36px;
+  max-height: 100%; overflow-y: auto;
+}
+.quick-block__title {
+  margin: 0 0 16px;
+  font-family: var(--display);
+  font-size: 40px;
+}
+.quick-block__menu {
+  display: flex;
+  flex-direction: column;
+}
+.quick-block__btn {
+  width: 100%;
+  font-family: var(--display);
+  font-size: 28px;
+  text-align: left;
+  border: none;
+  border-radius: 18px;
+  padding: 18px 22px;
+  outline: none;
+}
+.quick-block__confirm {
+  margin-bottom: 18px;
+}
+.quick-block__copy {
+  margin: 0 0 10px;
+  font-family: var(--display);
+  font-size: 30px;
+}
+.quick-block__meta {
+  color: var(--ink-soft);
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+/* ---------- Messages (empty / error) ---------- */
+.message {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 40;
+  /* Informational overlay only — must not swallow clicks to the topbar buttons
+     beneath it (otherwise ⚙ Parents is unclickable on the empty state). */
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 64px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 44px;
+  color: var(--ink);
+}
+.message__icon { color: var(--ink-soft); margin-bottom: 8px; }
+.message__icon svg { width: 96px; height: 96px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.message__title { color: var(--ink); }
+.message__hint { font-size: 26px; font-weight: 500; color: var(--ink-soft); margin-top: 4px; }
+.message__action { pointer-events: auto; margin-top: 20px; }
+
+/* ---------- Parents button ---------- */
+.topbar__right { display: flex; align-items: center; }
+.topbar__right > * + * { margin-left: 28px; } /* flex gap unsupported on TV Chromium 76 */
+.time-remaining-wrapper {
+  display: flex;
+  align-items: center;
+}
+.time-remaining-wrapper > * + * { margin-left: 4px; }
+.time-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+.time-remaining {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--pop-2);
+  white-space: nowrap;
+}
+.parents-btn {
+  font-family: var(--display);
+  font-size: 24px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.10);
+  border: 3px solid var(--card-edge);
+  border-radius: 999px;
+  padding: 10px 22px;
+  cursor: pointer;
+  outline: none;
+}
+.parents-btn:focus, .parents-btn:hover {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+/* ---------- Parent overlay ---------- */
+.parent {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 60;
+  background: var(--scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+  overflow-y: auto;
+}
+.parent__panel {
+  background: var(--card);
+  color: var(--ink); /* explicit, so panels don't inherit a container's text color (e.g. the All Done overlay's white) */
+  border: 3px solid var(--card-edge);
+  border-radius: 24px;
+  padding: 32px 40px;
+  width: 1200px;
+  max-width: 95%;
+  /* Size to content but never exceed the viewport (centered via .parent); the
+     content area scrolls if a tab is taller (e.g. the Channels list). */
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+}
+.parent__panel--wide { width: 1200px; }
+.parent__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.parent__tabs {
+  display: flex;
+  margin-bottom: 24px;
+  border-bottom: 3px solid var(--card-edge);
+  padding-bottom: 12px;
+}
+.parent__tab {
+  background: transparent;
+  border: none;
+  color: var(--ink-soft);
+  font-family: var(--display);
+  font-size: 18px;
+  padding: 12px 20px;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -15px;
+}
+.parent__tab:focus { box-shadow: 0 0 0 3px var(--focus); border-radius: var(--r-sm); }
+.parent__tab.active {
+  color: var(--text);
+  border-bottom-color: var(--pop);
+}
+.parent__content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.parent__tab-content {
+  display: none;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.parent__tab-content[style*="display: flex"] {
+  display: flex !important;
+}
+.parent__settings {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.parent__limits {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  width: 100%;
+  max-width: 620px;
+  padding: 12px 0;
+}
+/* The limits form (two control rows + Save) as one centered, balanced group,
+   vertically centered in the panel. */
+.parent__limits-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.parent__savewrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 28px;
+}
+/* An empty status line reserves min-height + margins; collapse it so it doesn't
+   leave a gap (e.g. between the search box and Suggested channels). */
+.parent__status:empty {
+  display: none;
+}
+.parent__channels {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.parent__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex: 0 0 auto;
+}
+.parent__title { font-family: var(--display); font-size: 40px; margin: 0; }
+.parent__subtitle { font-family: var(--display); font-size: 28px; margin: 24px 0 12px; }
+/* Tighter spacing only inside the Settings limits section (single-screen fit). */
+.parent__limits .parent__subtitle { margin: 0 0 4px; }
+.parent__challenge { font-size: 32px; margin: 0 0 20px; }
+.parent__status { color: var(--ink-soft); font-size: 22px; min-height: 26px; margin: 12px 0; }
+.parent__input {
+  font-size: 28px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 3px solid var(--card-edge);
+  background: var(--surface-2);
+  color: var(--ink);
+  outline: none;
+  /* Fill the row so the search box right edge aligns with the channel list. */
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.parent__input:focus { border-color: var(--focus); }
+.parent__searchrow { display: flex; align-items: center; margin-bottom: 16px; }
+.parent__btn {
+  font-family: var(--display);
+  font-size: 26px;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 26px;
+  margin-top: 20px;
+  cursor: pointer;
+  outline: none;
+}
+.parent__btn--sm { font-size: 22px; padding: 8px 18px; margin: 0; }
+.parent__savelimits { padding: 12px 32px; }
+.parent__btn:focus, .parent__btn:hover { box-shadow: 0 0 0 4px var(--focus); }
+.parent__btn:disabled { background: var(--border-strong); color: var(--ink-soft); }
+.parent__results { margin-top: 12px; max-height: 46vh; overflow-y: auto; flex: 0 0 auto; }
+.parent__current { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow-y: auto; }
+.parent__blocked { margin-bottom: 24px; }
+.parent__suggested { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.parent__suggested button { padding: 12px; text-align: center; font-size: 14px; }
+.parent__suggested img { width: 60px; height: 60px; margin: 0 auto; }
+.parent__list { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.parent__row {
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 2px solid var(--card-edge);
+}
+.parent__rowname { flex: 1 1 auto; font-size: 26px; }
+.parent__thumb { width: 88px; height: 50px; object-fit: cover; border-radius: 8px; }
+
+/* Row: label on the left, on-screen control on the right — balanced within the
+   centered limits group (compact, single screen). */
+.parent__row--stack {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.parent__row--stack .parent__rowname {
+  display: block;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+/* ---------- Bedtime HH:MM spinner + Daily-minutes stepper (Settings) ---------- */
+.parent__time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+.parent__time-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.parent__time-field {
+  font-family: var(--display);
+  font-size: 34px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 3px solid var(--card-edge);
+  border-radius: 12px;
+  padding: 6px 16px;
+  min-width: 70px;
+  text-align: center;
+}
+.parent__time-arrow {
+  font-family: var(--display);
+  font-size: 22px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 3px solid var(--card-edge);
+  border-radius: 12px;
+  padding: 4px 16px;
+  cursor: pointer;
+  outline: none;
+}
+.parent__time-arrow:focus, .parent__time-arrow:hover {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+.parent__time-colon {
+  font-family: var(--display);
+  font-size: 34px;
+  color: var(--ink);
+}
+.parent__time-unit {
+  font-family: var(--display);
+  font-size: 26px;
+  color: var(--ink-soft);
+}
+
+/* ---------- Parent gate (math) + keypad ---------- */
+.parent__gate { text-align: center; }
+.parent__gate .parent__title,
+.parent__gate .parent__challenge { text-align: center; }
+.parent__answer {
+  font-family: var(--display);
+  font-size: 44px;
+  letter-spacing: 6px;
+  min-height: 60px;
+  margin: 18px auto 8px;
+  max-width: 360px;
+  padding: 10px 18px;
+  background: var(--surface-2);
+  border: 3px solid var(--card-edge);
+  border-radius: 14px;
+  color: var(--ink);
+}
+.parent__pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  max-width: 360px;
+  margin: 16px auto;
+}
+.parent__key {
+  font-family: var(--display);
+  font-size: 34px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 3px solid var(--card-edge);
+  border-radius: 14px;
+  padding: 18px 0;
+  cursor: pointer;
+  outline: none;
+}
+.parent__key:focus, .parent__key:hover {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+.parent__enter {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  margin: 4px auto 0;
+  text-align: center;
+}
+
+/* ---------- Toast (e.g. "Press Back again to exit") ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.94);
+  color: #ffffff;
+  border: var(--bw) solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--shadow);
+  border-radius: var(--r-pill);
+  padding: 14px 30px;
+  font-family: var(--display);
+  font-size: 26px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+.toast--show { opacity: 1; }
+
+/* ---------- Channel tile grid (suggestions + search results) ---------- */
+.parent__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+  margin-top: 10px;
+}
+.parent__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--surface-2);
+  border: 3px solid var(--card-edge);
+  border-radius: 16px;
+  padding: 16px 8px;
+  cursor: pointer;
+  outline: none;
+  color: var(--ink);
+  font-family: var(--display);
+}
+.parent__tile:focus, .parent__tile:hover {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+.parent__tileimg {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+.parent__tilename {
+  font-size: 19px;
+  line-height: 1.2;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 46px;
+}
+
+/* ---- loading spinner ---- */
+.spinner {
+  width: 48px; height: 48px; margin: 24px auto; display: block;
+  border: 5px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: bt-spin 0.8s linear infinite;
+  will-change: transform;
+}
+@keyframes bt-spin { to { transform: rotate(360deg); } }
+/* The feed is a CSS grid, so a spinner child becomes a grid item (top-left
+   cell). Span all columns + auto margins so it centers instead. */
+.feed .spinner { grid-column: 1 / -1; margin: 25vh auto 0; }
+.parent__tile--busy { opacity: 0.85; position: relative; pointer-events: none; }
+.parent__tile--busy .parent__tileimg { visibility: hidden; }
+.parent__tile--busy::after {
+  content: ""; position: absolute; top: 22px; left: 50%; margin-left: -18px;
+  width: 36px; height: 36px;
+  border: 4px solid rgba(255, 255, 255, 0.25); border-top-color: var(--focus);
+  border-radius: 50%; animation: bt-spin 0.8s linear infinite;
+}
+.parent__tile--busy .parent__tilename { color: var(--focus); }
+.parent__tile--added { opacity: 0.45; }
+
+/* ---------- All Done overlay (watch-time limit reached) ---------- */
+.alldone {
+  position: fixed; left: 0; top: 0; width: 100vw; height: 100vh;
+  z-index: 70;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+  background: var(--bg); color: var(--ink);
+}
+.alldone.hidden { display: none; }
+
+/* The separate Still watching prompt also uses these two styles. */
+.alldone__title { font-size: 48px; margin-bottom: 0; }
+.alldone__btn {
+  font-size: 28px; padding: 16px 32px; border: 0; border-radius: var(--r-md);
+  background: var(--accent); color: var(--on-accent); cursor: pointer;
+}
+/* box-shadow ring (follows border-radius) — outline draws a square box on Chromium 76 */
+.alldone__btn:focus { box-shadow: 0 0 0 var(--bw-focus) var(--focus); }
+/* The bedtime card has no button. It holds focus without a ring. */
+.alldone__card:focus { outline: 0; }
+.stillwatching {
+  position: fixed; left: 0; top: 0; width: 100vw; height: 100vh;
+  z-index: 65;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.stillwatching.hidden { display: none; }
+
+/* infinite-append: bottom sentinel that triggers loading more + shows a loader */
+.feed__sentinel { grid-column: 1 / -1; height: 10px; }
+.feed__sentinel.is-loading { height: 84px; }
+.feed__sentinel.is-loading::after {
+  content: ""; display: block;
+  width: 44px; height: 44px; margin: 18px auto;
+  border: 5px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--focus);
+  border-radius: 50%;
+  animation: bt-spin 0.8s linear infinite;
+}
+
+/* ---------- Browse by channel ---------- */
+.browse {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 45;            /* above feed, below player (50) */
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.browse__head {
+  font-family: var(--display);
+  font-size: 40px;
+  color: var(--ink);
+  padding: 28px 56px 8px;
+}
+.browse__picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 32px;
+  padding: 20px 56px 64px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  align-content: start;
+}
+.browse__card {
+  background: var(--surface-2);
+  border: 3px solid var(--card-edge);
+  border-radius: 20px;
+  overflow: hidden;
+  outline: none;
+}
+.browse__card:focus,
+.browse__card:hover {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 5px var(--focus);
+  transform: translateY(-4px);
+}
+.browse__cardthumb {
+  width: 100%;
+  height: 12.5vw;
+  object-fit: cover;
+  display: block;
+  background: var(--surface-3);
+}
+.browse__cardname {
+  padding: 14px 18px;
+  font-family: var(--display);
+  font-size: 24px;
+  color: var(--ink);
+}
+.browse__empty {
+  font-size: 28px;
+  color: var(--ink-soft);
+  padding: 24px 56px;
+}
+
+/* ---------- Up-next chip (overlaid on player) ---------- */
+.upnext {
+  position: absolute;
+  left: 40px;
+  bottom: 40px;
+  z-index: 51; /* above iframe inside #player (player is 50) */
+  display: flex;
+  align-items: center;
+  max-width: 560px;
+  background: var(--deck);
+  border: 2px solid #42496d;
+  border-radius: 16px;
+  padding: 12px 16px;
+  transform: translateZ(0);
+}
+.upnext.hidden { display: none; }
+.upnext__thumb {
+  width: 140px;
+  height: 79px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #000;
+  margin-right: 16px;
+}
+.upnext__body { min-width: 0; }
+.upnext__label {
+  font-family: var(--display);
+  font-size: 18px;
+  color: var(--mint);
+}
+.upnext__title {
+  font-family: var(--display);
+  font-size: 24px;
+  color: var(--moon);
+  overflow: hidden;
+}
+
+/* ============================================================
+   bt-* PRIMITIVES — token-driven building blocks for the redesign.
+   New classes, not yet wired into existing screens (zero visual change
+   in P0). Used by later phases. All values come from design tokens.
+   ============================================================ */
+
+/* Card */
+.bt-card {
+  background: var(--surface);
+  border: var(--bw-card) solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* Button */
+.bt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 12px 24px;
+  border-radius: var(--r-pill);
+  border: var(--bw-card) solid transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.bt-btn:focus, .bt-btn:hover { border-color: var(--focus); }
+.bt-btn:active { transform: scale(0.96); }
+.bt-btn:disabled { opacity: 0.5; cursor: default; }
+.bt-btn--ghost { background: transparent; color: var(--ink); border-color: var(--border); }
+.bt-btn--danger { background: var(--danger); color: var(--on-accent); }
+
+/* Chip (filter / category) */
+.bt-chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 18px;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  border: var(--bw) solid var(--border);
+  outline: none;
+}
+.bt-chip:focus, .bt-chip.is-active { border-color: var(--focus); color: var(--on-accent); background: var(--accent); }
+
+/* Badge (age / safe / new / duration) */
+.bt-badge {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 2px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.bt-badge--duration { background: #000000; color: #ffffff; }
+.bt-badge--safe { background: var(--safe); color: var(--on-accent); }
+.bt-badge--age { background: var(--surface-2); color: var(--ink-soft); }
+.bt-badge--new { background: var(--pop-1); color: var(--on-accent); }
+
+/* Icon (inline SVG: 24px grid, currentColor stroke) */
+.bt-icon { width: 24px; height: 24px; display: inline-block; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Spinner */
+.bt-spinner {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 4px solid var(--border);
+  border-top-color: var(--accent);
+  animation: bt-spin 0.8s linear infinite;
+}
+@keyframes bt-spin { to { transform: rotate(360deg); } }
+
+/* Shimmer (skeleton placeholder for loading > 300ms) */
+.bt-shimmer {
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  animation: bt-pulse 1.2s ease-in-out infinite;
+}
+@keyframes bt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-btn, .bt-chip { transition: none; }
+  .bt-spinner { animation-duration: 1.6s; }
+  .bt-shimmer { animation: none; }
+}
+
+/* ============================================================
+   Sectioned home (P1): vertical stack of sections, each a title + a
+   horizontal row of fixed-width video cards. TV base sizes here;
+   smaller cards per breakpoint below. Stepped sizes only (no fluid
+   CSS functions); explicit thumb heights (no intrinsic ratio).
+   ============================================================ */
+.feed--sections {
+  display: block;
+  padding: 8px 0 64px;
+  overflow-y: auto;
+}
+.home-section { margin-bottom: 8px; }
+.home-section__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 36px;
+  color: var(--ink);
+  margin: 0;
+  padding: 18px 56px 10px;
+}
+.home-row {
+  display: flex;
+  overflow-x: auto;
+  padding: 6px 56px 14px;
+  -webkit-overflow-scrolling: touch;
+}
+/* margin instead of flex `gap` — flex gap is unsupported on the TV's Chromium 76 */
+.home-row > * + * { margin-left: 28px; }
+.home-row .tile {
+  flex: 0 0 auto;
+  width: 300px;
+}
+/* 16:9 thumbnails sized to the card width (aspect-ratio is unsupported). */
+.home-row .tile__thumb img { height: 169px; }
+
+/* Grid section (Popular): multiple wrapping rows; cards use the default tile
+   sizing (vw thumb height). Mirrors the legacy feed grid. */
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: calc(12.5vw + 168px);
+  gap: 40px 36px;
+  padding: 6px 56px 18px;
+}
+
+/* Continue-watching progress bar (only on the Continue row's cards). */
+.tile__progress {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 6px;
+  background: rgba(15, 23, 42, 0.28);
+}
+.tile__progress-fill { height: 100%; background: var(--accent); }
+
+/* ============================================================
+   Responsive overrides (phone + tablet). TV base is unchanged.
+   Width breakpoints: <=1279 tablet, <=767 phone-landscape,
+   <=479 phone-portrait. No forbidden CSS functions used.
+   ============================================================ */
+
+/* ---- Tablet (<=1279px): 3 columns ---- */
+@media (max-width: 1279px) {
+  .feed {
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: calc(18vw + 150px);
+    gap: 28px 24px;
+    padding: 20px 32px 48px;
+  }
+  .tile__thumb img { height: 18vw; }
+  .tile__thumb { margin-bottom: 18px; }
+  .tile__body { padding: 0 16px 18px; }
+  .title { font-size: 22px; min-height: 56px; }
+  .tile__channel { font-size: 16px; }
+  .tile__dur { font-size: 18px; }
+
+  .topbar { padding: 22px 32px 12px; }
+  .brand { gap: 14px; }
+  .brand__badge { width: 56px; height: 56px; border-radius: 16px; }
+  .brand__triangle { border-width: 13px 0 13px 22px; }
+  .brand__name { font-size: 40px; }
+  .topbar__right { gap: 16px; }
+  .time-icon { font-size: 22px; }
+  .time-remaining { font-size: 18px; }
+  .parents-btn { font-size: 20px; padding: 9px 18px; }
+}
+
+/* ---- Phone landscape / small tablet (<=767px): 2 columns ---- */
+@media (max-width: 767px) {
+  .feed {
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: calc(28vw + 140px);
+    gap: 20px 16px;
+    padding: 16px 18px 40px;
+  }
+  .tile__thumb img { height: 28vw; }
+  .tile { border-radius: 20px; }
+  .title { font-size: 19px; min-height: 50px; }
+
+  .topbar { padding: 16px 18px 10px; }
+  .brand__badge { width: 46px; height: 46px; }
+  .brand__triangle { border-width: 11px 0 11px 18px; }
+  .brand__name { font-size: 32px; }
+  .topbar__right { gap: 10px; }
+  .time-icon { font-size: 20px; }
+  .time-remaining { font-size: 16px; }
+  .parents-btn { font-size: 17px; padding: 8px 14px; border-width: 2px; }
+}
+
+/* ---- Phone portrait (<=479px): 2 columns, tighter ---- */
+@media (max-width: 479px) {
+  .feed {
+    grid-auto-rows: calc(28vw + 120px);
+    gap: 16px 12px;
+    padding: 12px 12px 36px;
+  }
+  .title { font-size: 17px; min-height: 44px; }
+  .tile__channel { font-size: 14px; padding: 4px 12px; }
+  .tile__dur { font-size: 15px; }
+
+  /* topbar wraps so brand + 3 buttons fit a narrow phone */
+  .topbar { flex-wrap: wrap; gap: 10px 12px; padding: 12px 12px 8px; }
+  .brand__name { font-size: 26px; }
+  .topbar__right { gap: 8px; width: 100%; justify-content: space-between; }
+  .time-icon { font-size: 18px; }
+  .time-remaining { font-size: 14px; }
+  .parents-btn { font-size: 15px; padding: 7px 12px; }
+}
+
+/* ---- Overlays: tablet (<=1279px) ---- */
+@media (max-width: 1279px) {
+  .quick-block { padding: 32px; }
+  .quick-block__panel { padding: 28px; border-radius: 22px; }
+  .quick-block__title { font-size: 32px; }
+  .quick-block__btn { font-size: 24px; padding: 15px 18px; }
+  .quick-block__copy { font-size: 26px; }
+  .quick-block__meta { font-size: 20px; }
+
+  .parent { padding: 28px; }
+  .parent__panel { padding: 28px; width: 90%; max-width: 760px; }
+  .parent__panel--wide { width: 95%; }
+  .parent__title { font-size: 32px; }
+  .parent__subtitle { font-size: 24px; }
+  .parent__input { font-size: 24px; }
+  .parent__btn { font-size: 22px; padding: 11px 22px; }
+  .parent__grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+
+  .browse__head { font-size: 32px; padding: 22px 32px 8px; }
+  .browse__picker { grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 16px 32px 48px; }
+  .browse__cardthumb { height: 18vw; }
+  .browse__cardname { font-size: 20px; }
+
+  .alldone__title { font-size: 40px; }
+  .alldone__btn { font-size: 24px; padding: 14px 26px; }
+  .message { font-size: 36px; padding: 40px; }
+  .message::before { font-size: 76px; }
+  .toast { font-size: 22px; padding: 12px 24px; }
+
+  .upnext { left: 20px; bottom: 20px; max-width: 60vw; padding: 10px 12px; }
+  .upnext__thumb { width: 104px; height: 59px; margin-right: 12px; }
+  .upnext__title { font-size: 20px; }
+}
+
+/* ---- Overlays: phone landscape / small (<=767px) ---- */
+@media (max-width: 767px) {
+  .quick-block { padding: 18px; }
+  .quick-block__panel { width: 100%; padding: 22px; }
+  .quick-block__title { font-size: 26px; }
+  .quick-block__btn { font-size: 20px; padding: 13px 16px; }
+  .quick-block__copy { font-size: 22px; }
+
+  .parent { padding: 14px; }
+  .parent__panel { padding: 20px; width: 100%; max-width: 100%; max-height: 92vh; border-radius: 18px; }
+  .parent__title { font-size: 26px; }
+  .parent__subtitle { font-size: 21px; }
+  .parent__searchrow { flex-wrap: wrap; }
+  .parent__input { width: 100%; font-size: 21px; }
+  .parent__results { max-height: 40vh; }
+  .parent__grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+  .parent__answer { font-size: 36px; }
+  .parent__pad { max-width: 300px; }
+  .parent__key { font-size: 28px; padding: 14px 0; }
+
+  .browse__head { font-size: 26px; padding: 16px 18px 6px; }
+  .browse__picker { grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 12px 18px 40px; }
+  .browse__cardthumb { height: 28vw; }
+  .browse__cardname { font-size: 18px; padding: 12px 14px; }
+
+  .alldone__title { font-size: 30px; }
+  .message { font-size: 28px; padding: 28px; }
+  .message::before { font-size: 60px; }
+  .toast { font-size: 18px; padding: 10px 18px; left: 50%; bottom: 24px; }
+
+  .upnext { max-width: 80vw; }
+}
+
+/* ---- Overlays: phone portrait (<=479px) ---- */
+@media (max-width: 479px) {
+  .quick-block__title { font-size: 23px; }
+  .quick-block__btn { font-size: 18px; }
+  .parent__panel { padding: 16px; }
+  .parent__title { font-size: 23px; }
+  .browse__picker { gap: 12px; padding: 10px 12px 36px; }
+  .browse__cardname { font-size: 16px; }
+  .alldone__title { font-size: 26px; }
+}
+
+/* ---- Touch close/back controls (hidden on TV, shown <=1279px) ---- */
+.closebtn {
+  display: none;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--display);
+  font-size: 30px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  outline: none;
+  z-index: 90;
+}
+.closebtn:focus, .closebtn:hover {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+.parent__panel { position: relative; } /* anchor the gate's close button */
+@media (max-width: 1279px) {
+  .closebtn { display: flex; }
+}
+
+/* ---- Sectioned home: smaller cards per breakpoint ---- */
+@media (max-width: 1279px) {
+  .home-section__title { font-size: 28px; padding: 14px 32px 8px; }
+  .home-row { padding: 6px 32px 12px; }
+  .home-row > * + * { margin-left: 20px; }
+  .home-row .tile { width: 240px; }
+  .home-row .tile__thumb img { height: 135px; }
+}
+@media (max-width: 767px) {
+  .home-section__title { font-size: 24px; padding: 12px 20px 6px; }
+  .home-row { padding: 4px 20px 10px; }
+  .home-row > * + * { margin-left: 16px; }
+  .home-row .tile { width: 200px; }
+  .home-row .tile__thumb img { height: 113px; }
+}
+@media (max-width: 479px) {
+  .home-section__title { font-size: 21px; padding: 10px 16px 6px; }
+  .home-row { padding: 4px 16px 10px; }
+  .home-row > * + * { margin-left: 12px; }
+  .home-row .tile { width: 160px; }
+  .home-row .tile__thumb img { height: 90px; }
+}
+
+/* ---- Popular grid: columns + row height per breakpoint ----
+   grid-auto-rows MUST track the per-breakpoint thumbnail height (which grows
+   12.5vw → 18vw → 28vw via the global .tile__thumb img rule), or the fixed row
+   is too short and the channel pill gets clipped by .tile overflow:hidden. */
+@media (max-width: 1279px) {
+  .home-grid { grid-template-columns: repeat(3, 1fr); grid-auto-rows: calc(18vw + 150px); gap: 28px 24px; padding: 6px 32px 14px; }
+}
+@media (max-width: 767px) {
+  .home-grid { grid-template-columns: repeat(2, 1fr); grid-auto-rows: calc(28vw + 140px); gap: 20px 16px; padding: 4px 20px 12px; }
+}
+@media (max-width: 479px) {
+  .home-grid { grid-template-columns: repeat(2, 1fr); grid-auto-rows: calc(28vw + 120px); gap: 16px 12px; padding: 4px 16px 10px; }
+}
+
+/* ============================================================
+   Nav shell (P2): bottom tab bar on phones. Wide screens / TV keep
+   the top horizontal nav (spec-allowed). Touch-first, lightweight.
+   ============================================================ */
+.tabbar { display: none; }
+@media (max-width: 767px) {
+  .tabbar {
+    display: flex;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 40;
+    background: var(--surface);
+    border-top: var(--bw) solid var(--border);
+    box-shadow: 0 -2px 6px rgba(15, 23, 42, 0.08);
+    justify-content: space-around;
+    padding: 6px 6px 10px;
+  }
+  .tabbar__item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 0;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-md);
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+  }
+  .tabbar__item .bt-icon { width: 26px; height: 26px; }
+  .tabbar__item.is-active { color: var(--accent); }
+  .tabbar__item:focus, .tabbar__item:active { color: var(--accent); background: var(--surface-2); }
+  /* On phones the top action buttons live in the bottom bar instead. */
+  .topbar__right .parents-btn { display: none; }
+  /* Clear the fixed bar so content isn't hidden behind it. */
+  .feed--sections { padding-bottom: 84px; }
+  .feed { padding-bottom: 92px; }
+}
+
+/* ============================================================
+   Parent dashboard / "grown-up zone" (P4)
+   ============================================================ */
+.parent__titlewrap { display: flex; flex-direction: column; }
+.parent__zone {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--parent-accent);
+}
+.parent__overview {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  padding: 6px 0 16px;
+}
+.parent__meter-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 24px; color: var(--ink); }
+.parent__meter-val { color: var(--ink-soft); font-size: 20px; }
+.parent__meter { height: 16px; background: var(--surface-2); border: var(--bw) solid var(--border); border-radius: var(--r-pill); overflow: hidden; }
+.parent__meter-fill { height: 100%; background: var(--accent); }
+.parent__meter-fill.is-full { background: var(--danger); }
+.parent__meter-sub { color: var(--ink-soft); font-size: 20px; }
+.parent__stats { display: flex; flex-wrap: wrap; }
+.parent__stat { flex: 1 1 0; min-width: 110px; background: var(--surface-2); border: var(--bw) solid var(--border); border-radius: var(--r-md); padding: 16px; text-align: center; }
+.parent__stat-num { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1; color: var(--accent); }
+.parent__stat-label { margin-top: 6px; color: var(--ink-soft); font-size: 18px; }
+.parent__badges { display: flex; flex-wrap: wrap; }
+.parent__trust {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 18px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803D;
+  border: var(--bw) solid rgba(22, 163, 74, 0.30);
+}
+.parent__privacy-note { color: var(--ink-soft); font-size: 20px; line-height: 1.4; margin: 0; }
+
+/* Overview's secondary action shouldn't stretch full width. */
+.parent__overview .parent__btn { align-self: flex-start; }
+
+/* ============================================================
+   Splash + Onboarding (P5, first-run UX)
+   ============================================================ */
+.splash {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  z-index: 100;
+  background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: opacity 0.25s ease;
+}
+.splash.is-hidden { opacity: 0; pointer-events: none; }
+.splash__badge {
+  width: 120px; height: 120px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 32px;
+  background: linear-gradient(150deg, var(--pv-indigo), var(--pv-orange));
+  transform: rotate(-6deg);
+  margin-bottom: 8px;
+}
+.splash__badge .brand__triangle { border-width: 26px 0 26px 44px; margin-left: 10px; }
+.splash__name { font-family: var(--display); font-weight: 700; font-size: 64px; line-height: 1; color: var(--ink); }
+.splash__tag { font-family: var(--display); font-size: 28px; color: var(--ink-soft); }
+.splash__spinner { margin-top: 16px; }
+
+.onboarding {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  z-index: 95;
+  background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+  padding: 48px;
+}
+.onboarding__title { font-family: var(--display); font-weight: 700; font-size: 48px; color: var(--ink); margin: 0 0 28px; }
+.onboarding__list { display: flex; flex-direction: column; max-width: 560px; width: 100%; margin-bottom: 32px; }
+.onboarding__item {
+  display: flex; align-items: center;
+  background: var(--surface); border: var(--bw-card) solid var(--border);
+  border-radius: var(--r-lg); box-shadow: var(--shadow);
+  padding: 18px 22px; text-align: left;
+}
+.onboarding__icon { color: var(--accent); flex: 0 0 auto; }
+.onboarding__icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2; }
+.onboarding__text { font-family: var(--font-body); font-size: 24px; color: var(--ink); }
+.onboarding__cta { font-size: 28px; padding: 16px 40px; }
+
+
+/* ============================================================
+   TV (Chromium 76) flex-gap fallback: flex `gap` is a no-op there, so
+   spacing for the base flex containers above is done with margins instead.
+   ============================================================ */
+.quick-block__menu > * + * { margin-top: 14px; }
+.message > * + * { margin-top: 8px; }
+.parent__content > * + * { margin-top: 24px; }
+.parent__tab-content > * + * { margin-top: 24px; }
+.parent__settings > * + * { margin-top: 24px; }
+.parent__limits > * + * { margin-top: 20px; }
+.parent__limits-group > * + * { margin-top: 8px; }
+.parent__savewrap > * + * { margin-top: 10px; }
+.parent__time-col > * + * { margin-top: 6px; }
+.parent__titlewrap > * + * { margin-top: 2px; }
+.parent__overview > * + * { margin-top: 14px; }
+.onboarding__list > * + * { margin-top: 18px; }
+.splash > * + * { margin-top: 14px; }
+.parent__tabs > * + * { margin-left: 12px; }
+.parent__searchrow > * + * { margin-left: 16px; }
+.parent__row > * + * { margin-left: 18px; }
+.parent__row--stack > * + * { margin-left: 24px; }
+.parent__time > * + * { margin-left: 12px; }
+.parent__tile > * + * { margin-left: 10px; }
+.bt-btn > * + * { margin-left: var(--s2); }
+.bt-chip > * + * { margin-left: var(--s2); }
+.parent__stats > * + * { margin-left: 16px; }
+.parent__badges > * + * { margin-left: 10px; }
+.onboarding__item > * + * { margin-left: 16px; }
+
+
+/* ============================================================
+   DESIGN-V2 — Parent area + header redesign (indigo + orange).
+   Scoped to the header pills and the grown-up zone only; the
+   kid-facing feed is untouched. Chromium-76 safe: no flex `gap`
+   on flex containers (grid gap OK), no fluid sizing or ratio
+   shorthands; focus rings are box-shadow; shadows are static.
+   ============================================================ */
+
+/* Design-v2 tokens — defined on :root so they resolve everywhere the shared
+   components render, including the math gate when it's mounted in #allDone (the
+   grace-time override) rather than under .parent. The kid feed never references
+   --pv-*, so global definition has no effect on it. */
+:root {
+  --pv-indigo: #4F46E5;
+  --pv-indigo-2: #6366F1;
+  --pv-indigo-soft: #EEF0FF;
+  --pv-orange: #F97316;
+  --pv-orange-2: #FB8C3E;
+  --pv-orange-soft: #FFF1E6;
+  --pv-bg: #F3F5FB;
+  --pv-card: #FFFFFF;
+  --pv-ink: #1E293B;
+  --pv-ink-soft: #64748B;
+  --pv-line: #E7EAF3;
+  --pv-blue: #3B82F6;
+  --pv-blue-soft: #DCEAFE;
+  --pv-danger: #EF4444;
+  --pv-danger-soft: #FEE2E2;
+  --pv-ring-indigo: 0 0 0 4px rgba(79, 70, 229, 0.30);
+  --pv-ring-orange: 0 0 0 4px rgba(249, 115, 22, 0.42);
+}
+
+/* Stroke icons drawn with currentColor. */
+.bt-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+
+/* ---------- Header pills ---------- */
+/* One horizontal row: clock · "H:MM left" · inline progress bar (design match).
+   Uses a deeper sky-blue than --pv-blue-soft so the pill stays visible against
+   the periwinkle app background (--bg #DCE7F7), which the lighter token matched
+   almost exactly. */
+.time-pill {
+  display: flex;
+  align-items: center;
+  background: #BAD6F4;
+  border-radius: 999px;
+  padding: 9px 18px;
+}
+.time-pill > * + * { margin-left: 12px; }
+.time-pill .time-icon { display: inline-flex; color: #0B3B5E; }
+.time-pill .time-icon .bt-icon { width: 22px; height: 22px; }
+.time-pill .time-remaining { color: #0B3B5E; font-weight: 700; font-size: 20px; white-space: nowrap; }
+.time-pill__bar {
+  width: 74px; height: 8px;
+  background: #A9CCEF;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.time-pill__fill {
+  display: block; height: 100%; width: 0;
+  background: #0E6CA0;
+  border-radius: 999px;
+}
+
+/* Channels & Refresh: soft-indigo pills (cohesive colored header trio with the
+   blue timer pill and the orange Parents CTA). */
+/* Header action pills: solid colored, white text. Channels = indigo (primary),
+   Refresh = teal (tertiary), Parents = orange (CTA). */
+.parents-btn {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--display);
+  font-size: 24px;
+  color: #fff;
+  background: var(--pv-indigo); /* default = Channels (indigo) */
+  border: none;
+  border-radius: 999px;
+  padding: 12px 24px;
+  cursor: pointer;
+  outline: none;
+}
+.parents-btn > * + * { margin-left: 8px; }
+.parents-btn:focus, .parents-btn:hover {
+  box-shadow: var(--pv-ring-indigo);
+}
+/* Refresh = tertiary teal */
+#refresh-btn { background: var(--pop-2); }
+#refresh-btn:focus, #refresh-btn:hover { box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.38); }
+.parents-btn__ico { display: inline-flex; }
+.parents-btn__ico .bt-icon { width: 22px; height: 22px; }
+.parents-btn--cta {
+  color: #fff;
+  background: var(--pv-orange);
+  border-color: var(--pv-orange);
+}
+.parents-btn--cta:focus, .parents-btn--cta:hover {
+  border-color: #fff;
+  box-shadow: var(--pv-ring-orange);
+}
+
+/* ---------- Math gate (NumPad.png) ---------- */
+.parent__gate {
+  position: relative;
+  background: var(--pv-card);
+  border: none;
+  border-radius: 28px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.20);
+  padding: 40px 44px 26px;
+  width: 470px;
+  max-width: 92%;
+  text-align: center;
+}
+.parent__gate-badge {
+  width: 64px; height: 64px;
+  flex: 0 0 auto; /* don't let the flex-column panel squish it into a pill */
+  margin: 0 auto 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(150deg, var(--pv-indigo), var(--pv-indigo-2));
+  border-radius: 18px;
+  box-shadow: 0 10px 22px rgba(79, 70, 229, 0.35);
+  color: #fff;
+}
+.parent__gate-badge .bt-icon { width: 30px; height: 30px; }
+.parent__gate .parent__title { font-size: 34px; color: var(--pv-ink); margin: 0 0 8px; }
+.parent__gate-sub { color: var(--pv-ink-soft); font-size: 18px; line-height: 1.35; margin: 0 0 22px; }
+.parent__gate .parent__challenge {
+  background: var(--pv-indigo-soft);
+  color: var(--pv-indigo);
+  font-weight: 800;
+  font-size: 40px;
+  letter-spacing: 2px;
+  border-radius: 18px;
+  padding: 22px 0;
+  margin: 0 0 12px;
+}
+.parent__gate .parent__answer {
+  font-size: 30px;
+  letter-spacing: 6px;
+  color: var(--pv-indigo);
+  background: transparent;
+  border: none;
+  min-height: 40px;
+  margin: 0 auto 12px;
+  padding: 0;
+}
+.parent__gate .parent__pad { width: 100%; max-width: 330px; gap: 14px; margin: 4px auto 0; }
+.parent__gate .parent__key {
+  background: #EEF1F6;
+  color: var(--pv-ink);
+  border: none;
+  border-radius: 16px;
+  font-size: 28px;
+  font-weight: 700;
+  padding: 16px 0;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+}
+.parent__gate .parent__key:focus, .parent__gate .parent__key:hover {
+  border-color: transparent;
+  box-shadow: var(--pv-ring-indigo);
+}
+.parent__gate .parent__key--del { background: var(--pv-danger-soft); color: var(--pv-danger); }
+.parent__gate .parent__key--ok { background: var(--pv-orange); color: #fff; box-shadow: 0 6px 14px rgba(249, 115, 22, 0.30); }
+.parent__gate .parent__key--ok:focus, .parent__gate .parent__key--ok:hover { box-shadow: var(--pv-ring-orange); }
+.parent__gate .parent__enter {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  margin: 14px auto 0;
+  background: var(--pv-orange);
+  color: #fff;
+  border: none;
+  border-radius: 16px;
+  font-size: 26px;
+  font-weight: 700;
+  padding: 16px 0;
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.30);
+}
+.parent__gate .parent__enter:focus, .parent__gate .parent__enter:hover { box-shadow: var(--pv-ring-orange); }
+.parent__gate-foot {
+  margin: 22px 0 0;
+  color: #94A3B8;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+.parent__gate .closebtn { color: var(--pv-ink-soft); }
+
+/* ---------- Dashboard shell (full-bleed rail + main) ---------- */
+.parent--dash {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+  overflow: hidden;
+  background: var(--pv-bg);
+}
+.pdash {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--pv-bg);
+  color: var(--pv-ink);
+}
+.pdash__rail {
+  width: 300px;
+  flex: 0 0 300px;
+  display: flex;
+  flex-direction: column;
+  background: var(--pv-card);
+  border-right: 1px solid var(--pv-line);
+  padding: 28px 22px;
+}
+.pdash__brand { display: flex; align-items: center; margin-bottom: 34px; }
+.pdash__brand > * + * { margin-left: 14px; }
+.pdash__brand-badge {
+  width: 46px; height: 46px;
+  flex: 0 0 46px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(150deg, var(--pv-orange), var(--pv-orange-2));
+  border-radius: 14px;
+  color: #fff;
+}
+.pdash__brand-badge .bt-icon { width: 24px; height: 24px; }
+.pdash__brand-name { font-family: var(--display); font-weight: 700; font-size: 22px; color: var(--pv-ink); }
+.pdash__brand-sub { font-size: 12px; letter-spacing: 1.5px; color: var(--pv-ink-soft); }
+.pdash__nav { display: flex; flex-direction: column; flex: 1 1 auto; }
+.pdash__nav > * + * { margin-top: 8px; }
+.pdash__navitem {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 14px;
+  color: var(--pv-ink-soft);
+  font-family: var(--display);
+  font-size: 20px;
+  padding: 14px 16px;
+  cursor: pointer;
+  outline: none;
+  text-align: left;
+}
+.pdash__navitem > * + * { margin-left: 14px; }
+.pdash__navico { display: inline-flex; }
+.pdash__navico .bt-icon { width: 22px; height: 22px; }
+.pdash__navitem:focus, .pdash__navitem:hover { color: var(--pv-indigo); box-shadow: var(--pv-ring-indigo); }
+.pdash__navitem.active {
+  background: var(--pv-indigo);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.30);
+}
+.pdash__railfoot { margin-top: 18px; }
+.pdash__done {
+  width: 100%;
+  background: var(--pv-indigo-soft);
+  color: var(--pv-indigo);
+  border: none;
+  border-radius: 14px;
+  font-family: var(--display);
+  font-size: 20px;
+  padding: 14px 0;
+  cursor: pointer;
+  outline: none;
+}
+.pdash__done:focus, .pdash__done:hover { box-shadow: var(--pv-ring-indigo); }
+
+.pdash__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 34px 40px;
+}
+.pdash__pagehead { flex: 0 0 auto; margin-bottom: 22px; }
+.pdash__pagetitle { font-family: var(--display); font-weight: 800; font-size: 42px; color: var(--pv-indigo); margin: 0; }
+.pdash__pagesub { color: var(--pv-ink-soft); font-size: 20px; margin: 8px 0 0; }
+.pdash__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+
+/* ---------- Cards + section content ---------- */
+.pcard {
+  background: var(--pv-card);
+  border: 1px solid var(--pv-line);
+  border-radius: 20px;
+  padding: 24px 26px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  margin-bottom: 20px;
+}
+.pdash .parent__overview { display: flex; flex-direction: column; }
+.pdash .parent__subtitle { font-family: var(--display); font-size: 22px; color: var(--pv-ink); margin: 0 0 14px; }
+
+/* Screen-time meter (blue -> orange gradient). */
+.pdash .parent__meter-row { color: var(--pv-ink); }
+.pdash .parent__meter-val {
+  color: var(--pv-orange);
+  background: var(--pv-orange-soft);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 18px;
+}
+.pdash .parent__meter {
+  height: 18px;
+  background: #EDF1F8;
+  border: none;
+  border-radius: 999px;
+  margin: 12px 0;
+}
+.parent__meter-fill { background: linear-gradient(90deg, var(--pv-blue), var(--pv-orange)); }
+.parent__meter-fill.is-full { background: var(--pv-danger); }
+.pdash .parent__meter-sub { color: var(--pv-ink-soft); font-size: 18px; }
+
+/* Stat cards. */
+.pdash .parent__stats { display: flex; flex-wrap: wrap; }
+.pdash .parent__stats > * + * { margin-left: 16px; }
+.pdash .parent__stat {
+  background: var(--pv-indigo-soft);
+  border: none;
+  border-radius: 16px;
+  padding: 20px 16px;
+}
+.pdash .parent__stat-num { color: var(--pv-indigo); }
+.pdash .parent__stat-label { color: var(--pv-ink-soft); }
+
+/* Safety badges + privacy note. */
+.pdash .parent__trust {
+  background: #DCFCE7;
+  color: #15803D;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 16px;
+}
+.pdash .parent__privacy-note { color: var(--pv-ink-soft); font-size: 17px; line-height: 1.4; margin: 14px 0; opacity: 1; }
+
+/* Buttons inside the dashboard. */
+.pdash .parent__btn {
+  background: var(--pv-indigo);
+  color: #fff;
+  border-radius: 14px;
+}
+.pdash .parent__btn:focus, .pdash .parent__btn:hover { box-shadow: var(--pv-ring-indigo); }
+.pdash .parent__input {
+  border: 1px solid var(--pv-line);
+  background: var(--pv-card);
+  border-radius: 14px;
+}
+.pdash .parent__input:focus { border-color: var(--pv-indigo); box-shadow: var(--pv-ring-indigo); }
+
+/* Channels list rows as cards. */
+.pdash .parent__row {
+  background: var(--pv-card);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+}
+.pdash .parent__tile { border: 1px solid var(--pv-line); border-radius: 16px; background: var(--pv-card); }
+.pdash .parent__tile:focus, .pdash .parent__tile:hover { border-color: var(--pv-indigo); box-shadow: var(--pv-ring-indigo); }
+
+/* Settings: two side-by-side limit cards. */
+.pdash .parent__limits { max-width: 780px; align-self: center; width: 100%; }
+.pdash .parent__limits-group { flex-direction: row; align-items: stretch; }
+.pdash .parent__limits-group > * + * { margin-left: 20px; margin-top: 0; } /* reset the column-layout 8px top margin so the side-by-side cards align */
+.parent__limit-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.parent__limit-card .parent__row { width: 100%; border: none; background: transparent; padding: 0; margin: 0; }
+/* Stack the label above the stepper so the control gets the full card width
+   (the steppers have fixed-width parts that overflow a side-by-side row on phones). */
+.parent__limit-card .parent__row--stack { flex-direction: column; justify-content: center; }
+.parent__limit-card .parent__rowname { font-size: 22px; color: var(--pv-ink); margin-bottom: 16px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1279px) {
+  .pdash__rail { width: 248px; flex-basis: 248px; }
+  .pdash__pagetitle { font-size: 34px; }
+  .pdash__main { padding: 26px 28px; }
+}
+@media (max-width: 767px) {
+  .parent--dash { overflow-y: auto; }
+  .pdash { flex-direction: column; height: auto; min-height: 100%; }
+  .pdash__rail {
+    width: auto;
+    flex: 0 0 auto;
+    border-right: none;
+    border-bottom: 1px solid var(--pv-line);
+    padding: 16px 16px 12px;
+  }
+  .pdash__brand { margin-bottom: 14px; }
+  .pdash__nav { flex-direction: row; flex: 0 0 auto; overflow-x: auto; }
+  .pdash__nav > * + * { margin-top: 0; margin-left: 8px; }
+  .pdash__navitem { padding: 10px 14px; font-size: 17px; white-space: nowrap; }
+  .pdash__railfoot { margin-top: 12px; }
+  .pdash__main { padding: 18px; }
+  .pdash__pagetitle { font-size: 28px; }
+  .pdash__pagesub { font-size: 17px; }
+  .pdash .parent__stats { flex-wrap: wrap; }
+  .pdash .parent__stats > * + * { margin-left: 0; }
+  .pdash .parent__stat { flex-basis: 100%; margin-top: 10px; }
+  .pdash .parent__limits-group { flex-direction: column; }
+  .pdash .parent__limits-group > * + * { margin-left: 0; margin-top: 16px; }
+}
+
+/* ============================================================
+   DESIGN-V2 (part 2) — richer parent dashboard components:
+   overview cards, switch, bedtime ring, status chips, channel
+   cards, add-custom, smart-safety. Same Chromium-76 rules.
+   ============================================================ */
+
+/* Shared small primitives */
+.bt-cta {
+  font-family: var(--display);
+  font-size: 18px;
+  color: #fff;
+  background: var(--pv-orange);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 20px;
+  cursor: pointer;
+  outline: none;
+}
+.bt-cta:focus, .bt-cta:hover { box-shadow: var(--pv-ring-orange); }
+.pdash .parent__btn--ghost { background: var(--pv-indigo-soft); color: var(--pv-indigo); }
+.pdash .parent__btn--ghost:focus, .pdash .parent__btn--ghost:hover { box-shadow: var(--pv-ring-indigo); }
+
+.pcard__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.pcard__head--center { justify-content: center; }
+.pcard__head--center > * + * { margin-left: 12px; }
+.pcard__sub { color: var(--pv-ink-soft); font-size: 16px; margin-top: 2px; }
+.pcard__title { font-family: var(--display); font-size: 22px; color: var(--pv-ink); }
+.pcard__actions { display: flex; align-items: center; flex: 0 0 auto; }
+.pcard__actions > * + * { margin-left: 8px; }
+.pcard__iconbtn {
+  background: var(--pv-indigo-soft); color: var(--pv-indigo);
+  border: none; border-radius: 12px; padding: 8px; cursor: pointer; outline: none;
+  display: inline-flex; flex: 0 0 auto;
+}
+.pcard__iconbtn .bt-icon { width: 20px; height: 20px; }
+.pcard__iconbtn:focus, .pcard__iconbtn:hover { box-shadow: var(--pv-ring-indigo); }
+.pcard__ico { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; flex: 0 0 auto; }
+.pcard__ico .bt-icon { width: 24px; height: 24px; }
+.pcard__ico--amber { background: var(--pv-orange-soft); color: var(--pv-orange); }
+.pcard__ico--indigo { background: var(--pv-indigo-soft); color: var(--pv-indigo); }
+
+/* ---------- Overview ---------- */
+.povw__row { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+.povw__time { margin-bottom: 0; }
+.povw__bigrow { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 0 14px; }
+.povw__big { font-family: var(--display); }
+.povw__big-used { font-size: 46px; font-weight: 800; color: var(--pv-indigo); }
+.povw__big-total { font-size: 26px; font-weight: 700; color: var(--pv-ink-soft); }
+.povw__leftpill { background: var(--pv-orange-soft); color: var(--pv-orange); border-radius: 999px; padding: 6px 16px; font-size: 16px; font-weight: 700; }
+.povw__lib { margin-bottom: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.povw__lib > * + * { margin-top: 8px; }
+.povw__lib-ico { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; background: var(--pv-orange-soft); color: var(--pv-orange); border-radius: 14px; }
+.povw__lib-ico .bt-icon { width: 26px; height: 26px; }
+.povw__lib-num { font-family: var(--display); font-size: 30px; font-weight: 800; color: var(--pv-ink); }
+.povw__lib-sub { color: var(--pv-ink-soft); font-size: 16px; }
+.povw__lib .bt-cta { margin-top: 14px; }
+.povw__safegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.povw__safe { display: flex; align-items: flex-start; background: var(--pv-card); border: 1px solid var(--pv-line); border-radius: 14px; padding: 14px 16px; }
+.povw__safe > * + * { margin-left: 12px; }
+.povw__safe-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 auto; background: #DCFCE7; color: #15803D; border-radius: 9px; }
+.povw__safe-ico .bt-icon { width: 18px; height: 18px; stroke-width: 2.5; }
+.povw__safe-name { font-weight: 700; color: var(--pv-ink); font-size: 17px; }
+.povw__safe-sub { color: var(--pv-ink-soft); font-size: 14px; margin-top: 2px; }
+.pdash .parent__overview > .pcard + .pcard { margin-top: 20px; }
+.pdash .parent__overview > .povw__row { margin-bottom: 20px; }
+
+/* ---------- Switch ---------- */
+.bt-switch {
+  position: relative;
+  width: 52px; height: 30px;
+  flex: 0 0 auto;
+  border: none; border-radius: 999px;
+  background: var(--border-strong);
+  cursor: pointer; outline: none;
+  padding: 0;
+}
+.bt-switch.is-on { background: var(--pv-indigo); }
+.bt-switch__knob {
+  position: absolute; top: 3px; left: 3px;
+  width: 24px; height: 24px;
+  background: #fff; border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  transition: transform var(--dur) var(--ease-out);
+}
+.bt-switch.is-on .bt-switch__knob { transform: translateX(22px); }
+.bt-switch:focus, .bt-switch:hover { box-shadow: var(--pv-ring-indigo); }
+
+/* ---------- Bedtime ring ---------- */
+.pbed__ring { position: relative; width: 140px; height: 140px; margin: 16px auto 4px; }
+.pbed__ring svg { width: 140px; height: 140px; display: block; }
+.pbed__ring-track { fill: none; stroke: #E7EAF3; stroke-width: 10; }
+.pbed__ring-arc { fill: none; stroke: var(--pv-blue); stroke-width: 10; stroke-linecap: round; }
+.pbed__ring-moon { position: absolute; top: 50%; left: 50%; margin: -16px 0 0 -16px; width: 32px; height: 32px; color: var(--pv-indigo); }
+.pbed__ring-moon .bt-icon { width: 32px; height: 32px; }
+.pbed__enable { display: flex; align-items: center; justify-content: center; margin-top: 16px; }
+.pbed__enable > * + * { margin-left: 14px; }
+.pbed__enable-label { font-size: 18px; color: var(--pv-ink); }
+.parent__limit-card.is-off .parent__row--stack,
+.parent__limit-card.is-off .pbed__ring { opacity: 0.4; }
+
+/* ---------- Status chips ---------- */
+.pchips { display: flex; margin-top: 26px; }
+.pchips > * + * { margin-left: 16px; }
+.pchip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; background: var(--pv-card); border: 1px solid var(--pv-line); border-radius: 14px; padding: 14px 16px; }
+.pchip > * + * { margin-left: 12px; }
+.pchip__ico { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; }
+.pchip__ico .bt-icon { width: 20px; height: 20px; }
+.pchip--green .pchip__ico { background: #DCFCE7; color: #15803D; }
+.pchip--blue .pchip__ico { background: var(--pv-blue-soft); color: #1D4ED8; }
+.pchip--amber .pchip__ico { background: var(--pv-orange-soft); color: var(--pv-orange); }
+.pchip__label { color: var(--pv-ink-soft); font-size: 14px; }
+.pchip__val { font-family: var(--display); font-weight: 700; color: var(--pv-ink); font-size: 18px; }
+
+/* ---------- Channels: two columns ---------- */
+.chcols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; }
+.chcol { display: flex; flex-direction: column; min-width: 0; }
+.chcol__head { display: flex; align-items: center; margin-bottom: 14px; }
+.chcol__head > * + * { margin-left: 12px; }
+.chcol__head .parent__subtitle { margin: 0; }
+.chbadge { background: #DCFCE7; color: #15803D; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 700; }
+
+.chcards { display: flex; flex-direction: column; }
+.chcard { display: flex; align-items: center; background: var(--pv-card); border: 1px solid var(--pv-line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+.chcard > * + * { margin-left: 14px; }
+.chcard__av { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 12px; background: var(--pv-indigo-soft); color: var(--pv-indigo); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 800; font-size: 22px; overflow: hidden; }
+.chcard__avimg { width: 100%; height: 100%; object-fit: cover; }
+.chcard__tx { flex: 1 1 auto; min-width: 0; }
+.chcard__name { font-weight: 700; color: var(--pv-ink); font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chcard__meta { color: var(--pv-ink-soft); font-size: 14px; margin-top: 2px; }
+.chremove { flex: 0 0 auto; background: transparent; color: var(--pv-danger); border: 2px solid var(--pv-danger); border-radius: 999px; font-family: var(--display); font-size: 15px; padding: 8px 16px; cursor: pointer; outline: none; }
+.chremove:focus, .chremove:hover { background: var(--pv-danger-soft); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.28); }
+
+/* Add Custom card (dashed) */
+.chadd { display: flex; flex-direction: column; align-items: center; text-align: center; border: 2px dashed var(--border-strong); border-radius: 16px; padding: 20px 18px; }
+.chadd > * + * { margin-top: 8px; }
+.chadd__plus { width: 44px; height: 44px; border-radius: 50%; background: var(--pv-indigo-soft); color: var(--pv-indigo); font-size: 28px; line-height: 44px; }
+.chadd__title { font-family: var(--display); font-weight: 700; font-size: 19px; color: var(--pv-ink); }
+.chadd__sub { color: var(--pv-ink-soft); font-size: 15px; }
+.chadd__input { width: 100%; margin-top: 12px; font-size: 18px; padding: 10px 14px; }
+.chadd__note { font-size: 15px; }
+
+/* Smart Safety promo (orange) */
+.chsafe { margin-top: 20px; background: linear-gradient(150deg, var(--pv-orange), var(--pv-orange-2)); color: #fff; border-radius: 18px; padding: 22px 24px; }
+.chsafe__title { font-family: var(--display); font-weight: 800; font-size: 22px; }
+.chsafe__body { font-size: 16px; line-height: 1.45; margin: 10px 0 0; opacity: 0.96; }
+
+/* ---------- Responsive (phone/tablet) ---------- */
+@media (max-width: 1023px) {
+  .povw__row { grid-template-columns: 1fr; }
+  .chcols { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  .povw__safegrid { grid-template-columns: 1fr; }
+  .pchips { flex-wrap: wrap; }
+  .pchips > * + * { margin-left: 0; }
+  .pchip { flex-basis: 100%; margin-top: 10px; }
+  .povw__big-used { font-size: 38px; }
+}
+
+/* ---------- Daily-minutes hero + visual slider (Safety Dashboard card) ---------- */
+.mstep { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.mstep__big { font-family: var(--display); margin: 10px 0 20px; display: flex; align-items: baseline; }
+.mstep__num { font-size: 64px; font-weight: 800; color: var(--pv-indigo); line-height: 1; }
+.mstep__unit { font-size: 22px; color: var(--pv-ink-soft); margin-left: 8px; }
+.mstep__row { display: flex; align-items: center; width: 100%; }
+.mstep__row > * + * { margin-left: 14px; }
+.mstep__arrow { flex: 0 0 auto; }
+.mstep__track { position: relative; flex: 1 1 auto; height: 8px; background: #E7EAF3; border-radius: 999px; }
+.mstep__fill { position: absolute; left: 0; top: 0; height: 100%; background: var(--pv-indigo); border-radius: 999px; }
+.mstep__knob {
+  position: absolute; top: 50%; width: 22px; height: 22px;
+  margin: -11px 0 0 -11px;
+  background: var(--pv-indigo); border: 3px solid #fff; border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+.mstep__scale { display: flex; justify-content: space-between; width: 100%; margin-top: 12px; color: var(--pv-ink-soft); font-size: 13px; font-weight: 700; letter-spacing: 0.5px; }
+
+/* ============================================================
+   DESIGN-V2 (part 3) — Safety Dashboard cards pixel-matched:
+   grey Daily-Minutes card with slider + in-card Save/refresh,
+   blue Bedtime card with − + time, teal ring, Enable bar.
+   ============================================================ */
+
+/* Card surfaces. NOTE: a near-white fill on the (also near-white) dashboard bg
+   #F3F5FB is invisible on the TV panel, which crushes subtle tonal steps — so
+   each settings card needs a clearly deeper fill AND a defining border + shadow
+   so its edge reads even if the fill difference is small. */
+.pcard--grey {
+  background: #E2E8F4;
+  border: 1px solid #C7D2E8;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.pcard--blue {
+  background: linear-gradient(160deg, #D8E7FB, #C7DBF6);
+  border: 1px solid #B5CFEE;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.pcard__head--lead { justify-content: flex-start; }
+.pcard__head--lead > * + * { margin-left: 14px; }
+.pcard__ico--sky { background: #CFE6FA; color: #2BA8E0; }
+
+/* The settings cards are taller, content top-aligned with comfy padding. */
+.parent__limit-card { align-items: stretch; text-align: left; padding: 26px 28px 24px; }
+.parent__limit-card .parent__row { width: 100%; }
+
+/* --- Daily Minutes: hero + slider --- */
+.mstep { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.mstep__big { font-family: var(--display); margin: 18px 0 26px; display: flex; align-items: baseline; }
+.mstep__num { font-size: 72px; font-weight: 800; color: var(--pv-indigo); line-height: 1; }
+.mstep__unit { font-size: 22px; color: var(--pv-ink-soft); margin-left: 8px; }
+.msld__row { display: flex; align-items: center; width: 100%; }
+.msld__row > * + * { margin-left: 16px; }
+.msld__btn {
+  flex: 0 0 auto; width: 48px; height: 48px; border-radius: 14px;
+  background: var(--pv-card); border: none; color: var(--pv-ink);
+  font-size: 28px; line-height: 1; cursor: pointer; outline: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+}
+.msld__btn:focus, .msld__btn:hover { box-shadow: var(--pv-ring-indigo); }
+.msld__track { position: relative; flex: 1 1 auto; height: 8px; background: #D5DCEC; border-radius: 999px; cursor: pointer; }
+.msld__fill { position: absolute; left: 0; top: 0; height: 100%; background: var(--pv-indigo); border-radius: 999px; }
+.msld__knob {
+  position: absolute; top: 50%; left: 0;
+  width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  background: var(--pv-indigo); border: 4px solid #fff; border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+}
+.msld__scale { display: flex; justify-content: space-between; width: 100%; margin-top: 14px; color: var(--pv-ink-soft); font-size: 13px; font-weight: 700; letter-spacing: 0.5px; }
+
+/* Save Limit (with icon) + circular refresh, inside the card */
+.psave-row { display: flex; align-items: center; width: 100%; margin-top: 28px; }
+.psave-row > * + * { margin-left: 14px; }
+.psave {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--pv-indigo); color: #fff; border: none; border-radius: 14px;
+  font-family: var(--display); font-size: 20px; padding: 16px 0; cursor: pointer; outline: none;
+}
+.psave > * + * { margin-left: 10px; }
+.psave__ico { display: inline-flex; }
+.psave__ico .bt-icon { width: 20px; height: 20px; }
+.psave:focus, .psave:hover { box-shadow: var(--pv-ring-indigo); }
+.prefresh {
+  flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
+  background: var(--pv-card); border: 1px solid var(--pv-line); color: var(--pv-ink-soft);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; outline: none;
+}
+.prefresh .bt-icon { width: 22px; height: 22px; }
+.prefresh:focus, .prefresh:hover { box-shadow: var(--pv-ring-indigo); color: var(--pv-indigo); }
+
+/* --- Bedtime: − + time --- */
+.ptime { display: flex; align-items: center; justify-content: center; margin: 8px 0 4px; }
+.ptime > * + * { margin-left: 18px; }
+.ptime__btn {
+  width: 54px; height: 54px; border-radius: 16px; flex: 0 0 auto;
+  background: var(--pv-card); border: none; color: var(--pv-ink);
+  font-size: 30px; line-height: 1; cursor: pointer; outline: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+}
+.ptime__btn:focus, .ptime__btn:hover { box-shadow: var(--pv-ring-indigo); }
+.ptime__display { text-align: center; min-width: 120px; }
+.ptime__time { font-family: var(--display); font-size: 44px; font-weight: 800; color: var(--pv-indigo); line-height: 1; }
+.ptime__ap { font-family: var(--display); font-size: 16px; font-weight: 700; color: var(--pv-orange); letter-spacing: 1px; margin-top: 2px; }
+
+/* Teal ring to match the design */
+.pcard--blue .pbed__ring-track { stroke: #CBD9EC; }
+.pcard--blue .pbed__ring-arc { stroke: #2BC4E8; }
+.pcard--blue .pbed__ring-moon { color: var(--pv-indigo); }
+
+/* Enable Bedtime as a white rounded bar */
+.pbed__enable {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--pv-card); border-radius: 16px; padding: 14px 18px; margin-top: 22px;
+}
+.pbed__enable > * + * { margin-left: 0; }
+.pbed__enable-label { font-size: 18px; font-weight: 600; color: var(--pv-ink); }
+
+
+/* ============================================================
+   Family setup (js/setup.js) and Parents → Devices.
+   Chromium 76: no flex gap; buttons stack with margins.
+   ============================================================ */
+.setup { z-index: 96; }
+.setup__panel { display: flex; flex-direction: column; align-items: center; color: var(--ink); }
+.setup__btn { display: block; width: 100%; max-width: 360px; font-size: 24px; padding: 16px 24px; margin: 14px auto 0; }
+.setup__btn--primary { background: var(--pv-orange); color: #fff; border: 0; }
+.setup .setup__btn--quiet { background: transparent; color: var(--moon, #fff); border: 0; font-size: 20px; }
+.setup__btn:focus { box-shadow: var(--pv-ring-indigo); }
+.setup__code { width: 100%; letter-spacing: 6px; }
+.setup__status { min-height: 26px; margin: 14px 0 0; color: var(--pv-danger); font-size: 18px; }
+.setup__status:empty { display: block; }
+.setup__notice { color: var(--pv-danger); }
+.setup .parent__pad { width: 100%; }
+.parent__btn--danger { background: var(--pv-danger); color: #fff; }
+.parent__joincode {
+  font-family: var(--font-display); font-weight: 800; font-size: 56px; letter-spacing: 8px;
+  color: var(--pv-indigo); background: var(--pv-indigo-soft);
+  border-radius: 18px; padding: 14px 28px; margin: 0; align-self: flex-start;
+}
+.parent__devices > * + * { margin-top: 14px; }
+.parent__devices .parent__btn:disabled { opacity: .5; }
+
+
+/* ============================================================
+   Video loading screen (js/player.js buildLoader). Covers the black
+   frame until the video plays. Taps pass through to the player.
+   Motion: only the spinner turns (transform).
+   ============================================================ */
+.bt-vloader {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 2; overflow: hidden; background: #000;
+  pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.bt-vloader.hidden { display: none; }
+.bt-vloader__thumb {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: 0.45;
+}
+.bt-vloader__shade {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: rgba(9, 11, 34, 0.55);
+}
+.bt-vloader__body {
+  position: relative; max-width: 70%;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  color: #fff;
+}
+.bt-vloader__body > * + * { margin-top: 18px; }
+.bt-vloader__spinner {
+  width: 72px; height: 72px; margin: 0; border-width: 7px;
+  border-color: rgba(255, 255, 255, 0.25); border-top-color: #FFD84D;
+}
+.bt-vloader__label { font-family: var(--font-body); font-size: 26px; opacity: 0.85; }
+.bt-vloader__title {
+  font-family: var(--font-display); font-weight: 700; font-size: 38px; line-height: 1.25;
+  max-height: 2.5em; overflow: hidden;
+}
+.bt-vloader__title:empty { display: none; }
+@media (max-width: 767px) {
+  .bt-vloader__spinner { width: 52px; height: 52px; border-width: 5px; }
+  .bt-vloader__label { font-size: 17px; }
+  .bt-vloader__title { font-size: 22px; }
+  .bt-vloader__body { max-width: 86%; }
+}
+.player .closebtn { z-index: 6; } /* above the loading screen */
+
+/* Phone held upright: a full-screen cover crop would cut away about 3/4 of
+   the 16:9 picture. Show the whole picture as a rounded card instead, with
+   the spinner and title under it. Landscape, tablets and the TV keep the
+   full-screen picture. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .bt-vloader { flex-direction: column; }
+  .bt-vloader__thumb {
+    position: relative; top: auto; left: auto;
+    width: 88vw; height: 49.5vw; /* 16:9 */
+    border-radius: 14px; opacity: 1;
+    -webkit-box-flex: 0; flex: 0 0 auto;
+  }
+  .bt-vloader__shade { display: none; }
+  .bt-vloader__body { margin-top: 28px; }
+}

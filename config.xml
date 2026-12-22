@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://bobotv.app/BoboTV" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="BoboTV0001.BoboTV" package="BoboTV0001" required_version="6.0"/>
+    <!-- A small local start page reads this TV's fixed device id, then opens
+         the hosted app over https (the YouTube embed needs a real https origin;
+         file:// packaging caused Error 153). The app URL is in tv/index.html. -->
+    <content src="index.html"/>
+    <access origin="*" subdomains="true"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <icon src="icon.png"/>
+    <name>Bobo TV</name>
+    <tizen:profile name="tv"/>
+    <tizen:setting screen-orientation="landscape" context-menu="enable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
+</widget>

@@ -1,0 +1,409 @@
+<p align="center">
+  <img src="icon.png" width="112" alt="Bobo TV app icon">
+</p>
+
+<h1 align="center">Bobo TV</h1>
+
+<p align="center">
+  <strong>Grown-ups pick the channels. Kids pick what’s on.</strong><br>
+  A family video player for Samsung Tizen TVs and web browsers, built for the remote in a child’s hand.
+</p>
+
+<p align="center">
+  <a href="#screen-tour">Screen tour</a> ·
+  <a href="#family-guide">Family guide</a> ·
+  <a href="#self-hosting">Self-hosting</a> ·
+  <a href="#samsung-tv">Samsung TV</a> ·
+  <a href="#development">Development</a> ·
+  <a href="PRIVACY.md">Privacy</a>
+</p>
+
+<p align="center">
+  <a href="docs/media/bobo-tv.mp4"><img src="docs/media/preview.gif" width="800" alt="Bobo TV tour covering privacy, channel approval, playback, Favorites, blocking, daily limits and bedtime"></a>
+  <br>
+  <a href="docs/media/bobo-tv.mp4"><strong>▶ Watch Bobo TV in action · 1 min 40 sec</strong></a> · MP4 · 720p · English voiceover and optional captions
+</p>
+
+**In the video**
+
+| Time | What you’ll see |
+| --- | --- |
+| 0:00 | How Bobo TV handles privacy and gives parents control |
+| 0:16 | Open Parents, add The Fable Cottage and set daily minutes and bedtime |
+| 0:30 | Play a story on a phone, tablet and TV |
+| 0:56 | Save a favorite, block one video or hide a whole channel |
+| 1:14 | See what happens when time runs out and how bedtime differs |
+| 1:26 | One more story together |
+
+The walkthrough uses the live app and a local copy of its feed and settings.
+Channel and limit changes stay in the recording session. A simulated clock and usage counter trigger the two limit screens. The embedded player
+shows three animated stories from The Fable Cottage on YouTube — *The Fox and the Crow*,
+*The Frightened Lion* and *The Little Red Hen*. Loading pauses are trimmed.
+
+Bobo TV turns a handful of favorite YouTube channels into a shared family video library.
+A child can finish yesterday’s dinosaur story, save a song for later, or browse a
+whole channel with the arrow keys. YouTube search stays behind the Parents screen,
+and Bobo TV chooses the next video from the approved feed.
+
+Bobo TV runs as a hosted web app with a
+small Samsung TV launcher. The repository also includes an [Android WebView wrapper](android/);
+get the signed APK from [Releases](https://github.com/localhost-anon/BoboTV/releases/latest).
+
+> **One deployment serves many families.** Each family is a group of up to
+> 5 devices that share channels, limits and blocks. The instance at
+> `bobotv.pscloud.dev` is run by the author. For your own server and API quota,
+> [deploy your own copy](#self-hosting).
+
+## Screen tour
+
+<table>
+  <tr><th width="27%">Mobile</th><th width="73%">Tablet</th></tr>
+  <tr>
+    <td align="center"><a href="docs/media/mobile.png"><img src="docs/media/mobile.png" width="195" alt="Phone showing Popular videos in two columns above the navigation bar"></a></td>
+    <td align="center"><a href="docs/media/tablet.png"><img src="docs/media/tablet.png" width="576" alt="Landscape tablet showing three videos per row, with titles, durations and channel names"></a></td>
+  </tr>
+  <tr><td>Tap a video in Popular to play it.</td><td>Compare titles and running times across three columns.</td></tr>
+</table>
+
+**Samsung TV** · Follow the yellow ring with the arrow keys. Press OK to play.
+
+[![TV Home screen with the first video highlighted and time remaining at the top](docs/media/tv.png)](docs/media/tv.png)
+
+<details>
+<summary><strong>Behind the Parents button</strong> · See the math gate, channel library and screen-time settings</summary>
+
+| Solve the puzzle | Approve channels | Set limits |
+| --- | --- | --- |
+| [![Parent Gate keypad](docs/media/gate.png)](docs/media/gate.png) | [![Channel Management showing the approved channels](docs/media/library.png)](docs/media/library.png) | [![Controls Overview showing daily minutes, bedtime and active channels](docs/media/parents.png)](docs/media/parents.png) |
+
+</details>
+
+### Favorites and blocking
+
+Hold **OK** on a video or press and hold its thumbnail. Choose **Save to favorites**
+to keep it on this device, or choose what to hide for the whole family.
+
+| Favorites | Block Video | Block Channel |
+| --- | --- | --- |
+| [![Home showing the saved video and the Saved to favorites message](docs/media/favorites.jpg)](docs/media/favorites.jpg) | [![Confirmation asking whether to block one named video](docs/media/block-video.jpg)](docs/media/block-video.jpg) | [![Confirmation asking whether to block all videos from a channel](docs/media/block-channel.jpg)](docs/media/block-channel.jpg) |
+| Find the video again on Home. | Hide one episode and keep the rest of the channel. | Hide every video from that channel. |
+
+### Time’s Up and Bedtime
+
+| Time’s Up | Bedtime |
+| --- | --- |
+| [![All done for now screen with a smiling sun and an Add 15 minutes button](docs/media/times-up.jpg)](docs/media/times-up.jpg) | [![Time for bed screen with a sleeping owl on a crescent moon](docs/media/bedtime.jpg)](docs/media/bedtime.jpg) |
+| When daily minutes run out, a grown-up can solve the math puzzle to add 15 minutes. | Playback stops for the night, even if extra minutes remain. |
+
+*Screenshots captured in the Bobo TV web app at phone, tablet and TV sizes.
+The titles and thumbnails come from the approved YouTube channels and change as the feed refreshes.
+Select any screenshot to open it full size.*
+
+## Family guide
+
+### From an empty screen to the first show
+
+1. Open **Parents** and solve the math question.
+2. Choose a suggested channel, search by name, or paste a YouTube channel URL or `UC…` ID.
+3. Approve the channel. Bobo TV fetches its recent uploads in the background.
+4. Return **Home** and pick a video. As you watch, **Continue watching** and **Favorites** give you shortcuts back.
+
+**Approval applies to the whole channel.** New uploads can appear automatically.
+If a particular episode is unsuitable, block that video. To remove the entire
+channel from view, block the channel. Parents can review and undo blocks.
+
+### The remote at a glance
+
+| Button | What happens |
+| --- | --- |
+| ← → | Move along a row |
+| ↑ ↓ | Move between rows, keeping your place across the screen |
+| OK | Open the selection or play a video |
+| Hold OK on a video | Open actions to save a favorite, block the video or block its channel |
+| Back | Close the player or the current overlay |
+| Back twice on Home | Exit the TV app |
+
+**Home** includes Popular and a row for each channel. **Channels** opens a grid
+for a single channel. **Refresh** reshuffles the videos already on the device.
+The server checks for new uploads separately.
+
+### When it’s time to stop
+
+| Setting | What the family sees |
+| --- | --- |
+| Daily minutes | Playback stops when the device uses its allowance. A grown-up can grant 15 more minutes through the math gate. |
+| Bedtime | Playback stops at the cutoff, even during extra time. There’s no bedtime extension. |
+| Up next | After three automatic advances without a manual pick, playback pauses to ask whether anyone is still watching. |
+
+The feed checks YouTube’s language tags for **English, Hindi and Marathi**.
+It uses the audio language first, then the title language. Untagged videos can
+still appear. The filter cannot verify what someone actually says in a video.
+
+## Families and devices
+
+**A family is up to 5 devices that share one set of rules.** On first start a
+device asks you to **Join a family** with a 6-digit code or to **Start a new
+family**. To add a device, open **Parents → Devices → Get a code** on a device
+already in the family. A code works once, for 10 minutes. Remove a device in the
+same place; it must join again with a new code.
+
+**Each device keeps its own clock.** If you set a 30-minute allowance, watching
+20 minutes on the living-room TV leaves 10 on that TV. A tablet that hasn’t been
+used today still has its full 30 minutes.
+
+| Where | What lives there |
+| --- | --- |
+| Each device | A local copy of everything below, for fast start and offline use |
+| Family record (server, encrypted) | Approved and hidden channels, blocked videos, daily allowance, bedtime and the device list |
+| Device record (server, encrypted) | That device’s favorites, resume positions and minutes used today |
+| Shared cache (server) | Public video metadata per channel, shared by every family that follows it, and channel search results for 24 hours |
+
+**A reinstall gets everything back.** The TV start page and the Android app
+derive a fixed seed from the device (a one-way hash of the Samsung DUID or the
+Android ID), so a reinstalled device has the same device ID and stays in its
+family. A browser makes a random seed once and keeps it in local storage;
+clearing site data makes it a new device.
+
+**How requests are protected.** From the seed, each device derives a device ID
+and a secret device key. The key goes to the server once, when the device
+joins. After that, every request carries an HMAC-SHA256 signature over the
+method, path, time and body, and the server refuses unsigned, altered or
+replayed (older than 5 minutes) requests. Family and device records are
+encrypted with AES-256-GCM; each family has its own key, which is itself
+encrypted with the server’s `BOBOTV_MASTER_KEY`.
+
+Bobo TV has no user accounts. Playback uses the official YouTube embed, so
+Google receives playback requests. See the [privacy note](PRIVACY.md) for
+analytics, logs, retention and deletion.
+
+> **The math question is not a lock.** It stops a child from changing settings
+> by accident. Anyone who holds a device in the family can change the family’s
+> settings, so add only devices you trust.
+
+## Self-hosting
+
+Start with a browser. Once the feed works there, the Samsung TV launcher can
+open the same site.
+
+**You’ll need** Node.js 22+, Bash, the Vercel CLI, a Vercel project, an Upstash
+Redis database and a Google Cloud key restricted to YouTube Data API v3.
+The app uses vanilla HTML, CSS and ES modules with no frontend build step or
+runtime packages to install.
+
+### 1. Link the deployment directory
+
+Run these commands from the project root. Choose your own Vercel project when prompted.
+
+```bash
+mkdir -p dist-web
+(cd dist-web && vercel link)
+```
+
+The deploy script rebuilds `dist-web/` on each run and preserves its `.vercel/`
+project link. Keep your source files outside that directory.
+
+### 2. Configure the server
+
+Attach Upstash Redis through the project’s Storage settings. Check these
+**production environment variables** in Vercel.
+
+| Variable | Value |
+| --- | --- |
+| `YOUTUBE_API_KEY` | Your restricted YouTube Data API v3 key |
+| `CRON_SECRET` | A random secret for the scheduled full refresh |
+| `BOBOTV_MASTER_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts every family’s key. **Keep a copy in a password manager**: without it the stored family data cannot be read. |
+| `BOBOTV_ADMIN_TOKEN` | A random value for `./bobo family` admin commands. Also set it locally in step 3. |
+| `KV_REST_API_URL` | Redis REST endpoint supplied by the integration |
+| `KV_REST_API_TOKEN` | Redis REST token supplied by the integration |
+| `KV_ENV_PREFIX` | Optional. For variables named like `myapp_KV_REST_API_URL`, use `myapp_`. |
+
+Run `openssl rand -hex 32` for the cron secret and the admin token. None of
+these values goes into the browser: each device signs its own requests.
+
+### 3. Point the app at your site
+
+Set `APP_URL` in the TV start page [tv/index.html](tv/index.html) to your
+production HTTPS address.
+
+```js
+var APP_URL = "https://YOUR-DOMAIN/index.html";
+```
+
+If you build the Android wrapper, update `HOME` in
+[MainActivity.java](android/src/main/java/dev/pscloud/bobotv/MainActivity.java) too.
+
+Create a git-ignored `.env` in the project root. The command-line tool reads it
+as Bash, so use shell-compatible values.
+
+```bash
+BOBOTV_ADMIN_TOKEN='replace-with-the-same-value-as-in-vercel'
+BOBOTV_APP_URL='https://YOUR-DOMAIN'
+```
+
+Use the site origin without a trailing slash or `/index.html` for
+`BOBOTV_APP_URL`. This explicitly selects the site for the command-line tools.
+
+### 4. Deploy and check the first channel
+
+```bash
+./bobo deploy
+./bobo health
+```
+
+Deploy runs verification, stages the web files, generates `dist-web/config/runtime.js`
+and publishes to Vercel production. Open your site, choose **Start a new family**,
+then approve a channel in **Parents** and wait for its first fetch.
+
+The [daily job](vercel.json) is scheduled for **06:00 UTC**. To refresh all
+channels manually, set `CRON_SECRET` in your local environment to match Vercel
+and run `./bobo crawl`. For one channel, run `./bobo crawl CHANNEL_ID`.
+
+## Samsung TV
+
+The TV installs a small `.wgt` with the launcher configuration, the icon and a
+start page ([tv/index.html](tv/index.html)). The start page reads the TV’s fixed
+DUID, hashes it into the device seed, then opens the app over HTTPS so the
+YouTube player has a web origin. Sign it with a Samsung certificate profile:
+the DUID needs the `productinfo` privilege.
+**For ordinary app updates, deploy and relaunch.** Rebuild the launcher when
+its URL, icon, signing certificate or other package settings change.
+
+1. Install Tizen Studio with the TV Extension and Samsung Certificate Extension.
+   The packaging tools use the bundled Java 8 runtime. For custom installation
+   paths, set `TIZEN_HOME` and `TIZEN_JAVA_HOME`.
+2. On the TV, open **Apps** and enter `12345`. Enable **Developer Mode**, enter
+   your computer’s LAN IP as the host and reboot the TV. The SmartThings keypad
+   works if your remote has no number keys.
+3. Add `TV_IP='YOUR_TV_LAN_IP'` to `.env`. Run `./bobo tv connect`, then
+   `./bobo tv status` to find the device name. The default port is `26101`.
+4. In Certificate Manager, create a Samsung TV profile with the connected TV’s
+   device ID. Add `TV_NAME='YOUR_DEVICE_NAME'` and `SIGN_PROFILE='YOUR_PROFILE'`
+   to `.env`.
+5. Run `./bobo tv reinstall` to connect, build, sign, install and launch.
+
+> **A reinstall clears the app’s local data, then the server brings it back.**
+> The TV keeps its device ID, so it rejoins its family on its own with its
+> channels, favorites, progress and today’s minutes. To start an existing
+> installation, use `./bobo tv launch`.
+
+<details>
+<summary>Manual packaging and installation</summary>
+
+With the Tizen CLI and SDB on your PATH and the variables loaded in your shell,
+run the following for a fresh installation.
+
+```bash
+./build-wgt.sh
+sdb connect "$TV_IP:26101"
+tizen package -t wgt -s "$SIGN_PROFILE" -- BoboTV.wgt
+tizen install -n BoboTV.wgt -t "$TV_NAME"
+tizen run -p BoboTV0001.BoboTV -t "$TV_NAME"
+```
+
+Keep the package ID at exactly ten characters (`BoboTV0001`) and the profile
+set to `tv`. A mismatch can cause a Tizen parsing error.
+
+</details>
+
+## How the feed works
+
+```mermaid
+flowchart LR
+    TV["Device (signed requests)"] -->|Family, devices, favorites| Family["/api/family"]
+    TV -->|Browse| Feed["/api/feed"]
+    TV -->|Parents only in the UI| Search["/api/search"]
+    Family <-->|Encrypted records| Redis[("Upstash Redis")]
+    Search -->|24 h cache| Redis
+    Feed --> Redis
+    Search --> Data["YouTube Data API"]
+    Job["Channel added or daily job"] --> Crawl["/api/crawl"]
+    Crawl --> Data
+    Crawl -->|Cache metadata| Redis
+    TV -->|Play| Embed["YouTube embedded player"]
+```
+
+Browsing uses cached metadata. Only the server calls the YouTube Data API.
+The video cache is per channel and shared: when a second family adds a channel
+that was fetched in the last 24 hours, the server reuses it with no API call,
+and a lock stops two families fetching the same channel at once. A channel that
+no family follows keeps its cache for 7 days, then it expires.
+The [search limiter](api/_ratelimit.cjs) allows 20 searches per IP per
+10 minutes and 60 across the deployment per UTC day, reserving capacity for
+channel refreshes. Playback streams through YouTube’s player.
+[Family enrollment](api/_family.cjs) has limits too. A family holds at most
+5 devices, wherever they are. One IP can start 3 new families per UTC day, and
+the deployment allows 200. One IP can enter 10 wrong join codes per 10 minutes,
+and the deployment allows 20 per minute. If the counter store is down, the
+per-IP checks let the request through and the deployment-wide caps still apply.
+
+## Troubleshooting
+
+| Symptom | First check |
+| --- | --- |
+| A channel is approved but has no row | A hidden channel, an unfinished fetch or an empty filtered result can leave a row out. Run `./bobo crawl CHANNEL_ID` to fetch it now. |
+| A device shows the setup screen again | It was removed from its family, or (in a browser) its site data was cleared. Join again with a code. |
+| Every request fails with 401 | Check the device clock. The app corrects an offset once per request; a wrong time zone is fine. |
+| The site opens but health checks show zeros | Set `BOBOTV_APP_URL` explicitly in `.env`. Check the origin with `curl -I https://YOUR-DOMAIN/index.html`. |
+| Search asks you to wait | Allow the per-IP window to expire. The shared daily cap resets at midnight UTC. |
+| YouTube shows error 153 | Check that the launcher opens the hosted HTTPS page. A local `file://` page lacks the expected web origin. |
+| The TV is blank but desktop works | Run `./bobo verify` and review the [Chromium 76 rules](AGENTS.md). |
+
+<details>
+<summary>Maintenance commands</summary>
+
+| Command | Effect |
+| --- | --- |
+| `./bobo doctor` | Check local tools and connectivity |
+| `./bobo family migrate` | Move a pre-family single household into a family once and print a 1-hour join code |
+| `./bobo family summary` | Show the migrated family’s counts, limits and devices |
+| `./bobo crawl [CHANNEL_ID]` | Refresh followed channels now (needs `CRON_SECRET`) |
+| `./bobo help` | List all commands |
+
+`family` commands need `BOBOTV_ADMIN_TOKEN` in `.env`.
+
+</details>
+
+## Development
+
+```bash
+npm run serve      # Python 3 static server on http://localhost:8080
+npm test           # Node unit tests
+./bobo verify      # Syntax checks, Chromium 76 scan and unit tests
+npm run test:tv    # Browser regression suite with a simulated remote and clock
+./bobo secrets     # Scan for accidentally included credentials
+```
+
+The static server has no API. Use the browser suite with `agent-browser` on
+your PATH for a populated fixture feed, or mock `/api/feed` locally. To rebuild
+the channel suggestions, provide `YOUTUBE_API_KEY` locally and run `./bobo suggest`.
+
+| Start here | What you’ll find |
+| --- | --- |
+| [index.html](index.html) → [boot.js](js/boot.js) → [app.js](js/app.js) | Runtime configuration, storage migration and app startup |
+| [js/](js/) | Remote navigation, focus, playback, parental controls and local data |
+| [css/](css/) · [fonts/](fonts/) | TV layouts, motion and self-hosted Poppins |
+| [api/](api/) · [config/](config/) | Vercel functions, Redis helpers and channel suggestions |
+| [test/](test/) · [scripts/](scripts/) | Unit tests, TV regressions and maintenance scripts |
+| [bobo](bobo) · [deploy-web.sh](deploy-web.sh) · [build-wgt.sh](build-wgt.sh) | Operations, production deployment and Tizen packaging |
+
+### Contributing
+
+The target TV is a 2021 Samsung AU7000 running Tizen 6.0 and Chromium 76.
+Read [AGENTS.md](AGENTS.md) before changing the interface. Keep focus movement
+instant, use the shared focus ring and keep search inside Parents. Open an issue
+to discuss behavior changes. Run verification before submitting a pull request,
+and check UI changes with the browser suite and a physical remote when available.
+
+Keep `.env`, generated runtime settings, `.vercel/`, `dist-web/`, data
+backups and signing material out of version control.
+
+### Roadmap
+
+- Skip to the next approved video from the remote.
+- Remove orphaned video caches when a channel is removed.
+- Let individual devices have their own channel lists inside a family.
+
+## License
+
+Bobo TV is released under the [MIT License](LICENSE). The bundled Poppins
+fonts use the [SIL Open Font License 1.1](fonts/OFL.txt).

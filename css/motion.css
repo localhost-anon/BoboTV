@@ -1,0 +1,135 @@
+/* The end scenes use a 560 x 320 stage. Only the small parts move.
+   The still pose is also the first and last frame. */
+.limit-art {
+  position: relative; pointer-events: none;
+  width: 56vh; max-width: 100%; margin: 0 auto 2vh;
+  background: center / contain no-repeat;
+}
+.limit-art::before { content: ""; display: block; padding-top: 57.14286%; }
+.limit-art span { position: absolute; display: block; background: center / contain no-repeat; }
+@media (min-height: 1204px) { .limit-art { width: 674px; } }
+@media (max-width: 600px), (max-height: 500px) { .limit-art { width: 45.5vh; } }
+
+.sunshine { background-image: url(timeout.svg); }
+.sunshine .sun-rays {
+  left: 21.4286%; top: 0; width: 57.1429%; height: 100%;
+  background-image: url(sun-rays.svg);
+}
+.sunshine .sun-face {
+  left: 32.1429%; top: 18.75%; width: 35.7143%; height: 62.5%;
+  background-image: url(sun-face.svg);
+}
+.sunshine .sun-smile {
+  left: 40%; top: 44%; width: 20%; height: 14%;
+  background-image: url(sun-smile.svg); transform-origin: 50% 10%; transform: rotate(-7deg);
+}
+.sunshine .sun-ring {
+  left: 14.2857%; top: 34.375%; width: 71.4286%; height: 31.25%;
+  background-image: url(sun-ring.svg); transform: rotate(-14deg);
+}
+.sun-ring .sun-planet {
+  left: 45.75%; top: 33%; width: 8.5%; height: 34%; border-radius: 50%;
+  background: #ff91b4; transform: translate(409%, 72%);
+}
+.sun-planet::before {
+  content: ""; position: absolute; left: 20%; top: 21%; width: 27%; height: 16%;
+  border-radius: 50%; background: #ffd2dd; transform: rotate(-35deg);
+}
+.moonlight { background-image: url(bedtime.svg); }
+.moonlight .sleeping-owl {
+  left: 37.8571%; top: 22.5%; width: 31.4286%; height: 53.75%;
+  background-image: url(sleeping-owl.svg); transform-origin: 50% 90%;
+}
+.moonlight .sleep-letters {
+  left: 55%; top: 2.1875%; width: 17.1429%; height: 28.125%;
+  background-image: url(sleep-letters.svg);
+}
+
+@keyframes sun-turn {
+  /* Four ray spacings bring the artwork back to the same pose. */
+  to { transform: rotate(120deg); }
+}
+@keyframes sun-rock {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(-6deg); }
+}
+/* The planet travels along the near arc and back. Coordinates are relative
+   to its own diameter, so the path follows the ring on small screens too. */
+@keyframes sun-ride {
+  0%, 100% { transform: translate(409%, 72%); }
+  12.5%, 87.5% { transform: translate(295%, 90%); }
+  25%, 75% { transform: translate(0, 106%); }
+  37.5%, 62.5% { transform: translate(-295%, 90%); }
+  50% { transform: translate(-409%, 72%); }
+}
+@keyframes sun-laugh {
+  0%, 10%, 44%, 100% { transform: rotate(-7deg); }
+  22% { transform: rotate(-7deg) scale(1.1, .42); }
+  31% { transform: rotate(-7deg) scale(1.04, 1.15); }
+  37% { transform: rotate(-7deg) scale(1.08, .78); }
+}
+@keyframes owl-breathe {
+  0%, 100% { transform: none; }
+  42% { transform: translateY(-2%) rotate(-3deg) scaleY(1.045); }
+  76% { transform: translateY(1%) rotate(1deg); }
+}
+@keyframes owl-dream {
+  0%, 18%, 100% { opacity: 1; transform: none; }
+  46% { opacity: 0; transform: translate(16%, -12%) rotate(6deg); }
+  47%, 62% { opacity: 0; transform: translate(-9%, 14%) rotate(-5deg); }
+}
+
+/* One visit lasts at most 20 seconds. Closing a screen removes its artwork. */
+@media (prefers-reduced-motion: no-preference) {
+  .sun-rays { animation: sun-turn 20s linear; }
+  .sun-ring { animation: sun-rock 10s ease-in-out 2; }
+  .sun-planet { animation: sun-ride 10s linear 2; }
+  .sun-smile { animation: sun-laugh 5s ease-in-out 4; }
+  .sleeping-owl { animation: owl-breathe 5s ease-in-out 4; }
+  .sleep-letters { animation: owl-dream 5s ease-in-out 4; }
+}
+
+/* Crop the moving layer to the rider. The trail and the planet stay still.
+   The star is 66.1% across the original drawing. */
+.home-section:first-child .home-section__title::after, .browse__head::after {
+  content: ""; position: absolute; pointer-events: none;
+  width: calc(var(--sky-size) * .24); height: calc(var(--sky-size) * .18);
+  top: 50%; margin-top: calc(var(--sky-size) * -.09);
+  right: calc(var(--sky-edge) + var(--sky-size) * .219);
+  background: url(surfer.svg) 71.2% center / var(--sky-size) auto no-repeat;
+}
+@keyframes star-surf {
+  0% { transform: translate(-46%, 7%) rotate(-9deg); opacity: 0; }
+  26% { opacity: 1; }
+  58% { transform: translate(5%, -5%) rotate(6deg); }
+  82% { transform: translate(-1%, 2%) rotate(-3deg); }
+  100% { transform: none; }
+}
+@keyframes mascot-tilt {
+  0%, 100% { transform: none; }
+  38% { transform: translateY(-4px) rotate(-8deg); }
+  72% { transform: rotate(4deg); }
+}
+@keyframes lock-click {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(-4px) rotate(10deg); }
+  55% { transform: rotate(-6deg); }
+  76% { transform: rotate(3deg); }
+}
+@keyframes next-arrival {
+  from { transform: translate3d(-12px, 0, 0); opacity: .55; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding.hidden + #app:not(.at-limit) #feed:not(.star-settled) .home-section:first-child .home-section__title::after,
+  #browse:not(.star-settled) .browse__head::after {
+    animation: star-surf 680ms ease-out;
+  }
+  .onboarding::before { animation: mascot-tilt 660ms ease-in-out; }
+  .parent__gate-badge .bt-icon { animation: lock-click 420ms ease-out; }
+  .pdash__navitem.active .pdash__navico { animation: mascot-tilt 320ms ease-out; }
+  .stillwatching::before, .playback-error::before, .message__icon svg {
+    animation: mascot-tilt 550ms ease-in-out;
+  }
+  .upnext, .quick-block__title { animation: next-arrival 210ms ease-out; }
+}

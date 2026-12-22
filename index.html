@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bobo TV</title>
+  <!-- Runs first: moves a launcher seed out of the URL (see js/launch.js). -->
+  <script src="js/launch.js"></script>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/orbit.css" />
+  <link rel="stylesheet" href="css/motion.css" />
+</head>
+<body>
+  <div id="splash" class="splash">
+    <span class="splash__badge" aria-hidden="true"><span class="brand__triangle"></span></span>
+    <div class="splash__name">Bobo <span class="brand__name-accent">TV</span></div>
+    <div class="splash__tag">Safe videos, just for you</div>
+    <div class="bt-loader__ring splash__spinner" role="status" aria-label="Loading"><div class="bt-loader__orbit"><span class="bt-loader__planet"></span></div></div>
+  </div>
+  <div id="onboarding" class="onboarding hidden" aria-label="Welcome to Bobo TV"></div>
+  <div id="setup" class="onboarding setup hidden" aria-label="Set up Bobo TV"></div>
+  <main id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__badge" aria-hidden="true">
+          <span class="brand__triangle"></span>
+        </span>
+        <span class="brand__name">Bobo <span class="brand__name-accent">TV</span></span>
+      </div>
+      <div class="topbar__right">
+        <div class="time-pill time-remaining-wrapper">
+          <span class="time-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="bt-icon"><circle cx="12" cy="13" r="8"></circle><path d="M12 13V9.5M9.5 2h5M18.5 5.5L20 7"></path></svg>
+          </span>
+          <div id="time-remaining" class="time-remaining" aria-live="polite"></div>
+          <div class="time-pill__bar" aria-hidden="true"><span id="time-bar-fill" class="time-pill__fill"></span></div>
+        </div>
+        <button id="channels-btn" class="parents-btn" tabindex="0"><svg viewBox="0 0 24 24" class="bt-icon" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Channels</span></button>
+        <button id="refresh-btn" class="parents-btn" tabindex="0"><svg viewBox="0 0 24 24" class="bt-icon" aria-hidden="true"><path d="M20 10a8.3 8.3 0 1 0-1.8 8M20 4v6h-6"/></svg><span>Refresh</span></button>
+        <button id="parents-btn" class="parents-btn parents-btn--cta" tabindex="0">
+          <span class="parents-btn__ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="bt-icon"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+          </span>
+          <span>Parents</span>
+        </button>
+      </div>
+    </header>
+    <section id="feed" class="feed" aria-label="Videos"></section>
+    <section id="player" class="player hidden"></section>
+    <section id="parent" class="parent hidden" aria-label="Parent settings"></section>
+    <section id="browse" class="browse hidden" aria-label="Browse channels"></section>
+    <section id="quickBlock" class="quick-block hidden" aria-label="Quick block"></section>
+    <div id="message" class="message hidden"></div>
+    <div id="allDone" class="alldone hidden" aria-label="All done"></div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+    <nav id="tabbar" class="tabbar" aria-label="Primary navigation">
+      <button class="tabbar__item is-active" data-nav="home" type="button">
+        <svg class="bt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="tabbar__item" data-nav="browse" type="button">
+        <svg class="bt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Channels</span>
+      </button>
+      <button class="tabbar__item" data-nav="refresh" type="button">
+        <svg class="bt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+        <span>Refresh</span>
+      </button>
+      <button class="tabbar__item" data-nav="parents" type="button">
+        <svg class="bt-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>Parents</span>
+      </button>
+    </nav>
+  </main>
+  <template id="day-art">
+    <div class="limit-art sunshine" aria-hidden="true">
+      <span class="sun-rays"></span>
+      <span class="sun-face"><span class="sun-smile"></span></span>
+      <span class="sun-ring"><span class="sun-planet"></span></span>
+    </div>
+  </template>
+  <template id="night-art">
+    <div class="limit-art moonlight" aria-hidden="true">
+      <span class="sleeping-owl"></span>
+      <span class="sleep-letters"></span>
+    </div>
+  </template>
+  <!-- Deploy-time settings (git-ignored; written by deploy-web.sh). -->
+  <script src="config/runtime.js"></script>
+  <script src="js/boot.js" type="module"></script>
+  <script src="js/app.js" type="module"></script>
+  <!-- Vercel Web Analytics (plain-HTML form; the app has no build step).
+       Anonymous page views, no cookies. Deferred and separate from the app,
+       so a failure here cannot break the TV. -->
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

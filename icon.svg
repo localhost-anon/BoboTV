@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Rounded tile drawn into the image: the Tizen launcher does not round icons. Corners stay transparent. -->
+  <defs><clipPath id="tile"><rect width="512" height="512" rx="104"/></clipPath></defs>
+  <g clip-path="url(#tile)"><rect width="512" height="512" fill="#ffdc55"/>
+  <!-- Bobo TV app icon (option A, chosen 2026-12-22): indigo TV mascot on sunny yellow. -->
+<circle cx="256" cy="270" r="200" fill="#ffe98f"/>
+<g transform="translate(256 262) scale(4.4) translate(-46 -44)"><path d="M27 6l17 17L64 5" fill="none" stroke="#171838" stroke-width="6" stroke-linecap="round"/><rect x="3" y="16" width="86" height="65" rx="22" fill="#3b2a8f"/><rect x="3" y="14" width="86" height="61" rx="22" fill="#4F46E5"/><rect x="12" y="23" width="68" height="44" rx="16" fill="#171838"/><g fill="#fff"><rect x="27" y="35" width="7" height="13" rx="3.5"/><rect x="58" y="35" width="7" height="13" rx="3.5"/></g><path d="M39 51q7 10 14 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M24 53h6m32 0h6" stroke="#ff80a5" stroke-width="4" stroke-linecap="round"/></g></g></svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="120 0 320 320">
+  <defs>
+    <path id="ray" d="M280 25v24M280 271v24" stroke="#ffbd43" stroke-width="16" stroke-linecap="round"/>
+  </defs>
+  <g transform="rotate(7 280 160)">
+    <use xlink:href="#ray"/><use xlink:href="#ray" transform="rotate(30 280 160)"/>
+    <use xlink:href="#ray" transform="rotate(60 280 160)"/><use xlink:href="#ray" transform="rotate(90 280 160)"/>
+    <use xlink:href="#ray" transform="rotate(120 280 160)"/><use xlink:href="#ray" transform="rotate(150 280 160)"/>
+  </g>
+</svg>

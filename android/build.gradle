@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application' version '8.9.1'
+}
+
+// Release signing comes only from the environment, never from files in the
+// repository. build-release.sh sets these from the macOS Keychain.
+//   BOBOTV_KEYSTORE           path to the release keystore (PKCS12)
+//   BOBOTV_KEYSTORE_PASSWORD  keystore and key password
+//   BOBOTV_KEY_ALIAS          key alias (default: bobotv)
+def releaseKeystore = System.getenv('BOBOTV_KEYSTORE')
+
+android {
+    namespace 'dev.pscloud.bobotv'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.pscloud.bobotv'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storeType 'pkcs12'
+                storePassword System.getenv('BOBOTV_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BOBOTV_KEY_ALIAS') ?: 'bobotv'
+                keyPassword System.getenv('BOBOTV_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            minifyEnabled false
+            if (releaseKeystore) signingConfig signingConfigs.release
+        }
+    }
+}

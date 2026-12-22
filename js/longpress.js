@@ -1,0 +1,82 @@
+export function createLongPress(opts) {
+  var thresholdMs = (opts && opts.thresholdMs) || 550;
+  var onShortPress = (opts && opts.onShortPress) || function () {};
+  var onLongPress = (opts && opts.onLongPress) || function () {};
+  var timer = null;
+  var fired = false;
+
+  function clearTimer() {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  }
+
+  function down() {
+    clearTimer();
+    fired = false;
+    timer = setTimeout(function () {
+      timer = null;
+      fired = true;
+      onLongPress();
+    }, thresholdMs);
+  }
+
+  function up() {
+    if (timer) {
+      clearTimer();
+      if (!fired) onShortPress();
+    }
+  }
+
+  function cancel() {
+    clearTimer();
+    fired = false;
+  }
+
+  return { down: down, up: up, cancel: cancel };
+}
+
+// Pointer events cover touch, pen and mouse without replaying compatibility
+// mouse events after a tap. Leave native panning to the browser.
+export function bindTilePress(tile, opts) {
+  const press = createLongPress(opts);
+  let pointer = null;
+  let x, y;
+  function cancel() {
+    pointer = null;
+    press.cancel();
+  }
+  function moved(e) {
+    const dx = e.clientX - x;
+    const dy = e.clientY - y;
+    return dx * dx + dy * dy >= 8 * 8;
+  }
+  tile.addEventListener("pointerdown", function (e) {
+    if (!e.isPrimary || e.button !== 0) { cancel(); return; }
+    pointer = e.pointerId;
+    x = e.clientX;
+    y = e.clientY;
+    press.down();
+  });
+  tile.addEventListener("pointermove", function (e) {
+    if (e.pointerId === pointer && moved(e)) cancel();
+  }, { passive: true });
+  tile.addEventListener("pointerup", function (e) {
+    if (e.pointerId !== pointer) return;
+    if (moved(e)) { cancel(); return; }
+    pointer = null;
+    press.up();
+  });
+  function interrupted(e) {
+    if (e.pointerId === pointer) cancel();
+  }
+  tile.addEventListener("pointercancel", interrupted);
+  tile.addEventListener("pointerleave", interrupted);
+  tile.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.repeat) { e.preventDefault(); press.down(); }
+  });
+  tile.addEventListener("keyup", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); press.up(); }
+  });
+}

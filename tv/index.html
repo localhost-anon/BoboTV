@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Bobo TV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #12153a; color: #fff; font: 32px "Trebuchet MS", sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+</style>
+<!-- Samsung's device API. A local (packaged) page can read the DUID with the
+     productinfo privilege; the hosted site cannot, so this page does it. -->
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+<p id="msg">Bobo TV</p>
+<script>
+// Start page of the Bobo TV .wgt. It turns this TV's fixed DUID into a seed
+// and opens the hosted app with it:  APP_URL#s=<seed>&k=tv
+// The seed is a one-way SHA-256 hash, so the DUID never leaves the TV, and
+// the part after "#" is never sent to any server. The app saves the seed and
+// removes it from the address bar (js/launch.js). A reinstall gives the same
+// seed, so the TV keeps its device ID and its family.
+(function () {
+  var APP_URL = "https://bobotv.pscloud.dev/index.html";
+  var SALT = "bobotv-tv-seed-v1:";
+
+  // Plain SHA-256 (file:// pages may have no crypto.subtle). Hex output.
+  function sha256(ascii) {
+    function rr(v, n) { return (v >>> n) | (v << (32 - n)); }
+    var K = [], H = [], primes = 0, cand = 2, i, j;
+    var isPrime = function (n) { for (var f = 2; f * f <= n; f++) if (n % f === 0) return false; return true; };
+    while (primes < 64) {
+      if (isPrime(cand)) {
+        if (primes < 8) H[primes] = (Math.pow(cand, 1 / 2) * 4294967296) | 0;
+        K[primes] = (Math.pow(cand, 1 / 3) * 4294967296) | 0;
+        primes++;
+      }
+      cand++;
+    }
+    var bytes = unescape(encodeURIComponent(ascii));
+    var bitLen = bytes.length * 8;
+    bytes += "\x80";
+    while (bytes.length % 64 !== 56) bytes += "\x00";
+    var words = [];
+    for (i = 0; i < bytes.length; i++) words[i >> 2] |= bytes.charCodeAt(i) << ((3 - i) % 4) * 8;
+    words.push((bitLen / 4294967296) | 0);
+    words.push(bitLen | 0);
+    for (j = 0; j < words.length; j += 16) {
+      var w = words.slice(j, j + 16), a = H.slice(0);
+      for (i = 0; i < 64; i++) {
+        if (i >= 16) {
+          var w15 = w[i - 15], w2 = w[i - 2];
+          w[i] = (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0;
+        }
+        var e = a[4];
+        var t1 = a[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & a[5]) ^ (~e & a[6])) + K[i] + (w[i] | 0);
+        var t2 = (rr(a[0], 2) ^ rr(a[0], 13) ^ rr(a[0], 22)) + ((a[0] & a[1]) ^ (a[0] & a[2]) ^ (a[1] & a[2]));
+        a = [(t1 + t2) | 0].concat(a);
+        a[4] = (a[4] + t1) | 0;
+        a.pop();
+      }
+      for (i = 0; i < 8; i++) H[i] = (H[i] + a[i]) | 0;
+    }
+    var hex = "";
+    for (i = 0; i < 8; i++) for (j = 3; j >= 0; j--) { var b = (H[i] >> (j * 8)) & 255; hex += (b < 16 ? "0" : "") + b.toString(16); }
+    return hex;
+  }
+  window.BOBOTV_SHA256 = sha256; // for the self-test below
+
+  var duid = "";
+  try {
+    if (window.webapis && webapis.productinfo && webapis.productinfo.getDuid) duid = String(webapis.productinfo.getDuid() || "");
+  } catch (e) { duid = ""; }
+  // Without a DUID the app makes a random seed, like a browser does.
+  var target = duid ? APP_URL + "#s=" + sha256(SALT + duid) + "&k=tv" : APP_URL;
+  if (!/[?&]selftest/.test(location.search)) location.replace(target);
+})();
+</script>
+</body>
+</html>

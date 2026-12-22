@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 560 320">
+  <defs>
+    <path id="spark" d="M0-18Q2-2 15 0Q2 2 0 18Q-2 2-15 0Q-2-2 0-18Z"/>
+  </defs>
+  <g fill="#ffdc55">
+    <use xlink:href="#spark" x="109" y="111"/>
+    <use xlink:href="#spark" x="450" y="164"/>
+    <use xlink:href="#spark" transform="translate(406 48) scale(.7)"/>
+    <use xlink:href="#spark" transform="translate(163 258) scale(.6)"/>
+  </g>
+  <g fill="#64e4d4">
+    <use xlink:href="#spark" transform="translate(126 203) scale(.6)"/>
+    <use xlink:href="#spark" transform="translate(491 99) scale(.52)"/>
+    <circle cx="157" cy="65" r="4"/><circle cx="396" cy="128" r="3"/>
+    <circle cx="76" cy="172" r="3"/><circle cx="435" cy="246" r="4"/>
+  </g>
+  <path fill="#ffae40" d="M277 25C192 138 305 266 414 189C393 306 218 349 157 212C117 121 186 30 277 25Z"/>
+  <path fill="#ffdc55" d="M278 25C198 156 304 252 414 189C357 319 201 309 156 201C121 116 187 25 278 25Z"/>
+  <path d="M166 155Q165 105 205 73M217 64l8-5" stroke="#fff5bf" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M315 282Q306 264 331 262Q341 234 369 246Q396 207 420 249Q449 241 453 267Q484 266 482 282Z" fill="#434c82"/>
+  <path d="M93 284Q90 269 114 269Q137 247 154 269Q175 266 178 284Z" fill="#313960"/>
+</svg>

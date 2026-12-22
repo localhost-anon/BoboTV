@@ -1,0 +1,33 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 200" fill="none">
+  <defs>
+    <path id="spark" d="M0-16 Q2-2 13 0 Q2 2 0 16 Q-2 2-13 0 Q-2-2 0-16Z"/>
+  </defs>
+  <g fill="#827fed">
+    <circle cx="73" cy="101" r="3"/><circle cx="235" cy="58" r="4"/><circle cx="355" cy="139" r="3"/>
+    <circle cx="460" cy="32" r="3"/><circle cx="888" cy="159" r="3"/><circle cx="1108" cy="57" r="4"/>
+    <circle cx="1002" cy="28" r="2"/><circle cx="211" cy="180" r="2"/>
+    <use xlink:href="#spark" transform="translate(33 34) scale(.7)"/><use xlink:href="#spark" transform="translate(558 98) scale(.7)"/>
+  </g>
+  <g fill="#ffdc63">
+    <use xlink:href="#spark" transform="translate(180 121) rotate(12)"/>
+    <use xlink:href="#spark" transform="translate(399 73) scale(.7)"/>
+    <use xlink:href="#spark" transform="translate(642 46) rotate(-10) scale(.95)"/>
+    <use xlink:href="#spark" transform="translate(869 73) rotate(9)"/>
+    <use xlink:href="#spark" transform="translate(1070 162) scale(.7)"/>
+  </g>
+  <g stroke-linecap="round">
+    <path d="M315 175Q493 109 722 146" stroke="#5146a1" stroke-width="3" stroke-dasharray="8 14"/>
+    <path d="M400 176Q527 111 749 148Q535 133 400 176" fill="#fd739f"/>
+    <path d="M467 185Q568 128 750 148Q593 142 467 185" fill="#ffcb58"/>
+    <path d="M545 189Q637 139 755 148Q650 153 545 189" fill="#54e0cf"/>
+    <path d="M614 75l48-8m-83 22 39-4M823 122l37-6" stroke="#8883ef" stroke-width="5"/>
+  </g>
+  <g transform="translate(993 94) rotate(19)">
+    <circle r="42" fill="#7861df"/>
+    <path d="M-42 1A42 42 0 0 1 34-25Q25 17-42 1" fill="#ab91ff"/>
+    <path d="M-27-19q9-13 25-14" stroke="#d4c6ff" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-42-5C-137 18 133 26 42-5C103 0 85 27-7 24C-92 23-94 0-42-5" fill="#ff95b5"/>
+  </g>
+  <path d="M268 111l42-24" stroke="#66e6de" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="311" cy="86" r="6" fill="#c5fff3"/>
+</svg>

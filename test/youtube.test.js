@@ -1,0 +1,159 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import yt from "../api/_youtube.cjs"; // CommonJS default import
+
+test("mapVideos merges playlist snippets with the stats map", () => {
+  const items = [{ snippet: { title: "Counting", publishedAt: "2026-05-01T00:00:00Z",
+    resourceId: { videoId: "v1" }, thumbnails: { medium: { url: "http://t/1.jpg" } } } }];
+  const stats = { v1: { viewCount: 1000, likeCount: 50 } };
+  const durs = { v1: 754 };
+  assert.deepEqual(yt.mapVideos(items, stats, "Alphablocks", durs), [{
+    id: "v1", title: "Counting", thumbnail: "http://t/1.jpg",
+    viewCount: 1000, likeCount: 50, publishedAt: "2026-05-01T00:00:00Z",
+    durationSeconds: 754
+  }]);
+});
+
+test("mapVideos defaults durationSeconds to 0 when no duration map", () => {
+  const items = [{ snippet: { title: "T", publishedAt: "", resourceId: { videoId: "v1" }, thumbnails: {} } }];
+  assert.equal(yt.mapVideos(items, {}, "C")[0].durationSeconds, 0);
+});
+
+test("parseISODuration parses ISO-8601 durations to seconds", () => {
+  assert.equal(yt.parseISODuration("PT1M15S"), 75);
+  assert.equal(yt.parseISODuration("PT30S"), 30);
+  assert.equal(yt.parseISODuration("PT1H2M3S"), 3723);
+  assert.equal(yt.parseISODuration("P1DT2H"), 93600);
+  assert.equal(yt.parseISODuration(""), 0);
+  assert.equal(yt.parseISODuration(undefined), 0);
+});
+
+test("mapVideos drops items without a videoId and tolerates missing stats", () => {
+  const items = [
+    { snippet: { resourceId: {}, title: "x" } },
+    { snippet: { resourceId: { videoId: "v2" }, title: "y", thumbnails: {} } }
+  ];
+  const out = yt.mapVideos(items, {}, "C");
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, "v2");
+  assert.equal(out[0].viewCount, 0);
+  assert.equal(out[0].likeCount, 0);
+});
+
+test("mapSearch maps channel results and drops id-less rows", () => {
+  const json = { items: [
+    { id: { channelId: "UC1" }, snippet: { title: "A", thumbnails: { default: { url: "u" } } } },
+    { id: {}, snippet: { title: "B" } }
+  ] };
+  assert.deepEqual(yt.mapSearch(json), [{ id: "UC1", name: "A", thumbnail: "u" }]);
+});
+
+test("crawlChannel calls the uploads playlist (UC->UU) then videos.list, returns metadata", async () => {
+  const urls = [];
+  const fetchFn = async (url) => {
+    urls.push(url);
+    if (url.indexOf("/videos") !== -1) {
+      return { ok: true, json: async () => ({ items: [{ id: "v1", statistics: { viewCount: "10", likeCount: "2" }, contentDetails: { duration: "PT1M15S" } }] }) };
+    }
+    return { ok: true, json: async () => ({ items: [
+      { snippet: { title: "T", publishedAt: "2026-01-01T00:00:00Z", resourceId: { videoId: "v1" },
+        thumbnails: { medium: { url: "th" } }, channelTitle: "Chan" } }
+    ] }) };
+  };
+  const out = await yt.crawlChannel("UCabc", { fetchFn, apiKey: "k" });
+  assert.ok(urls[0].indexOf("UUabc") !== -1, "uploads playlist UC->UU");
+  assert.ok(urls.some(function (u) { return u.indexOf("contentDetails") !== -1; }), "videos.list requests contentDetails");
+  assert.equal(out.channelName, "Chan");
+  assert.deepEqual(out.videos, [{ id: "v1", title: "T", thumbnail: "th", viewCount: 10, likeCount: 2, publishedAt: "2026-01-01T00:00:00Z", durationSeconds: 75 }]);
+});
+
+test("searchChannelsYT builds the search URL and maps results", async () => {
+  let url = "";
+  const fetchFn = async (u) => { url = u; return { ok: true, json: async () => ({ items: [
+    { id: { channelId: "UCx" }, snippet: { title: "Z", thumbnails: { default: { url: "u" } } } }
+  ] }) }; };
+  const out = await yt.searchChannelsYT("bluey", { fetchFn, apiKey: "k" });
+  assert.ok(url.indexOf("type=channel") !== -1);
+  assert.ok(url.indexOf("q=bluey") !== -1);
+  assert.deepEqual(out, [{ id: "UCx", name: "Z", thumbnail: "u" }]);
+});
+
+test("pickThumbnail prefers the 640x480 standard image", () => {
+  const thumbs = {
+    medium: { url: "https://i.ytimg.com/vi/v1/mqdefault.jpg" },
+    high: { url: "https://i.ytimg.com/vi/v1/hqdefault.jpg" },
+    standard: { url: "https://i.ytimg.com/vi/v1/sddefault.jpg" },
+    maxres: { url: "https://i.ytimg.com/vi/v1/maxresdefault.jpg" }
+  };
+  assert.equal(yt.pickThumbnail(thumbs), "https://i.ytimg.com/vi_webp/v1/sddefault.webp");
+});
+
+test("pickThumbnail falls back to the 16:9 medium image", () => {
+  const thumbs = {
+    medium: { url: "https://i.ytimg.com/vi/v1/mqdefault.jpg" },
+    high: { url: "https://i.ytimg.com/vi/v1/hqdefault.jpg" }
+  };
+  assert.equal(yt.pickThumbnail(thumbs), "https://i.ytimg.com/vi/v1/mqdefault.jpg");
+  assert.equal(yt.pickThumbnail({}), "");
+  assert.equal(yt.pickThumbnail(undefined), "");
+});
+
+test("mapVideos stores the standard thumbnail when YouTube lists it", () => {
+  const items = [{ snippet: { title: "T", publishedAt: "", resourceId: { videoId: "v1" }, thumbnails: {
+    medium: { url: "https://i.ytimg.com/vi/v1/mqdefault.jpg" },
+    standard: { url: "https://i.ytimg.com/vi/v1/sddefault.jpg" } } } }];
+  assert.equal(yt.mapVideos(items, {}, "C")[0].thumbnail, "https://i.ytimg.com/vi_webp/v1/sddefault.webp");
+});
+
+test("languageAllowed keeps English, Hindi and Marathi, with or without a region", () => {
+  ["en", "en-GB", "en-US", "EN", "hi", "hi-IN", "mr"].forEach(function (code) {
+    assert.equal(yt.languageAllowed({ defaultAudioLanguage: code }), true, code);
+  });
+  ["ru", "it", "de", "es-419", "fr", "ta"].forEach(function (code) {
+    assert.equal(yt.languageAllowed({ defaultAudioLanguage: code }), false, code);
+  });
+});
+
+test("languageAllowed trusts the audio tag, then the title tag, and keeps an untagged video", () => {
+  assert.equal(yt.languageAllowed({ defaultAudioLanguage: "it", defaultLanguage: "en" }), false);
+  assert.equal(yt.languageAllowed({ defaultAudioLanguage: "en", defaultLanguage: "es" }), true);
+  assert.equal(yt.languageAllowed({ defaultLanguage: "es" }), false);
+  assert.equal(yt.languageAllowed({ defaultLanguage: "mr" }), true);
+  assert.equal(yt.languageAllowed({}), true);
+  assert.equal(yt.languageAllowed(undefined), true);
+});
+
+function crawlFetch(videoItems, videosOk) {
+  return async (url) => {
+    if (url.indexOf("/videos") !== -1) {
+      return { ok: videosOk !== false, status: 500, json: async () => ({ items: videoItems }) };
+    }
+    return { ok: true, json: async () => ({ items: ["v1", "v2", "v3"].map(function (id) {
+      return { snippet: { title: id, publishedAt: "2026-01-01T00:00:00Z", resourceId: { videoId: id },
+        thumbnails: { medium: { url: "th" } }, channelTitle: "Chan" } };
+    }) }) };
+  };
+}
+
+test("crawlChannel drops videos in other languages and lists their ids", async () => {
+  const out = await yt.crawlChannel("UCabc", { apiKey: "k", fetchFn: crawlFetch([
+    { id: "v1", snippet: { defaultAudioLanguage: "en" } },
+    { id: "v2", snippet: { defaultAudioLanguage: "ru", defaultLanguage: "en" } },
+    { id: "v3", snippet: {} }
+  ]) });
+  assert.deepEqual(out.videos.map(function (v) { return v.id; }), ["v1", "v3"]);
+  assert.deepEqual(out.languageBlocked, ["v2"]);
+});
+
+test("crawlChannel fails when the language data is not available", async () => {
+  await assert.rejects(yt.crawlChannel("UCabc", { apiKey: "k", fetchFn: crawlFetch([], false) }));
+});
+
+test("crawlChannel drops a video that videos.list did not return (not checked)", async () => {
+  const out = await yt.crawlChannel("UCabc", { apiKey: "k", fetchFn: crawlFetch([
+    { id: "v1", snippet: { defaultAudioLanguage: "en" } },
+    { id: "v3", snippet: { defaultAudioLanguage: "fr" } }
+  ]) });
+  assert.deepEqual(out.videos.map(function (v) { return v.id; }), ["v1"]);
+  assert.deepEqual(out.languageBlocked, ["v2", "v3"]);
+});

@@ -1,0 +1,1023 @@
+/* Bobo TV after dark. Keep the large scroll surface flat on Tizen 6. */
+:root {
+  --night: #111432;
+  --deck: #222749;
+  --moon: #f7f7ff;
+  --mist: #bbc4eb;
+  --sun: #ffdc55;
+  --mint: #64e4d4;
+  --edge: 3.75vw;
+  --space: 1.4vw;
+  --thumb: 12.4vw;
+  --card-type: 1.31vw;
+  --channel-type: 1.07vw;
+  --ring: 6px;
+  --lift: -6px;
+  --lip: #3b4374;
+  --frame: .36vw;
+}
+#app, .browse, .splash, .onboarding { background: var(--night); }
+.topbar, .splash__name, .onboarding__title, .message, .message__title,
+.browse__head, .browse__cardname, .home-section__title { color: var(--moon); }
+.splash__tag, .message__hint, .browse__empty { color: var(--mist); }
+.topbar { padding: 2.45vw var(--edge) .2vw; }
+.brand > * + * { margin-left: .72vw; }
+.brand__badge, .splash__badge {
+  width: 4.2vw; height: 3.9vw; background: url(signal.svg) center/contain no-repeat;
+  transform: rotate(-7deg); box-shadow: none; border-radius: 0;
+}
+.brand__triangle { display: none; }
+.brand__name, .splash__name { font-weight: 800; letter-spacing: -.055em; }
+.brand__name { font-size: 2.85vw; }
+.brand__name-accent { color: var(--sun); }
+.topbar__right > * + * { margin-left: .8vw; }
+.time-pill { background: transparent; padding: 0 1.2vw 0 0; }
+.time-pill .time-icon, .message__icon { color: var(--mint); }
+.time-pill .time-remaining { font-size: 1.15vw; color: var(--moon); font-weight: 600; }
+.time-pill__bar { width: 5vw; background: #42496d; }
+.time-pill__fill, .tile__progress-fill { background: var(--mint); }
+.topbar .parents-btn, #refresh-btn {
+  background: var(--deck); color: var(--moon);
+  font-weight: 600; font-size: 1.2vw; padding: .75vw 1.28vw;
+}
+.topbar .bt-icon, .time-pill .time-icon .bt-icon { width: 1.4vw; height: 1.4vw; }
+.topbar .parents-btn--cta { background: #363368; }
+.topbar .parents-btn:focus, #refresh-btn:focus, .topbar .parents-btn:hover, #refresh-btn:hover {
+  color: var(--night); background: var(--sun); box-shadow: none;
+}
+
+/* The scene scrolls away with the first heading. No fixed background. */
+.feed--sections { padding: 0 0 64px; }
+/* Keep the Home stacking order without forcing a 3D layer on Tizen. */
+.feed--tizen { transform: none; isolation: isolate; }
+.home-section__title, .browse__head {
+  display: flex; align-items: center; padding: 1vw var(--edge) .35vw;
+  font-weight: 700; font-size: 2vw; letter-spacing: -.035em; line-height: 1.2;
+  word-break: break-word;
+}
+/* Each rail starts with a toy peg. The peg colour repeats every three rails. */
+.home-section__title::before {
+  content: ""; width: .62em; height: .62em; border-radius: 50%;
+  background: var(--mint); border-bottom: .14em solid #35b8a8;
+  margin-right: .46em; flex: none;
+}
+.home-section:nth-child(3n) .home-section__title::before { background: var(--sun); border-bottom-color: #e2a72c; }
+.home-section:nth-child(3n+1) .home-section__title::before { background: #ff95b5; border-bottom-color: #e0668c; }
+.home-section:first-child .home-section__title, .browse__head {
+  min-height: 7.65vw; padding: 0 var(--edge);
+  --sky-size: 44vw; --sky-edge: 3vw;
+  position: relative;
+  background: url(orbit.svg) right var(--sky-edge) center/var(--sky-size) auto no-repeat;
+  font-size: 3.2vw; font-weight: 800; letter-spacing: -.045em;
+}
+.home-section:first-child .home-section__title::before { display: none; }
+.browse__head { margin-top: 2vw; padding-right: 50vw; font-size: 2.6vw; flex-shrink: 0; }
+.home-grid, .home-row, .browse__picker, .browse .feed {
+  padding: 16px var(--edge) 20px;
+}
+/* A definite-height grid can shrink rows below the height of a clipped card. */
+.home-grid, .browse__picker, .browse .feed {
+  grid-auto-rows: max-content; grid-gap: var(--space);
+}
+.home-row > * + * { margin-left: var(--space); }
+/* A rail shows four cards and a slice of the fifth, so "more this way" is visible. */
+.home-row .tile { width: calc((100vw - var(--edge) - 4 * var(--space)) / 4.28); }
+/* Toy block: a chunky frame around a rounded screen, on a solid lip. The lip
+   is a border, not a shadow. `contain` keeps each card's layout and paint
+   inside the card (measured on the TV: focus moves are far slower without it).
+   Cards have NO transition: on the TV a transform transition on a card, or on
+   anything inside a card, adds about 70 ms to every focus move. */
+.tile, .browse__card {
+  min-width: 0; border: 0; border-bottom: var(--frame) solid var(--lip);
+  background: var(--deck); border-radius: 1.24vw;
+  transition: none; box-shadow: none; color: var(--moon);
+  scroll-margin: 24px; contain: layout style paint;
+}
+.tile, .browse__card { padding: var(--frame) var(--frame) 0; }
+.tile__thumb, .browse__cardthumb { margin: 0; background: #323858; }
+/* Keep the image rounded even when Tizen composites it separately from the card. */
+.tile__thumb, .tile__thumb img, .browse__cardthumb { border-radius: .88vw; }
+.tile__thumb img, .home-row .tile__thumb img, .browse__cardthumb { height: var(--thumb); }
+.tile__body { padding: .56em .6em .66em; font-size: var(--card-type); }
+.tile .title {
+  font-size: 1em; line-height: 1.27; min-height: 2.54em; letter-spacing: -.015em;
+  word-break: break-word;
+}
+/* Channel pill: one fixed tone per channel (js/feed.js channelTone), with a
+   darker lip so it reads as a pressable toy button from the sofa. */
+.tile__channel {
+  --tone: var(--mint); --tone-lip: #35b8a8;
+  display: inline-block; vertical-align: top; max-width: 100%;
+  margin-top: .5em; padding: .12em .78em .14em;
+  background: var(--tone); border-bottom: .2em solid var(--tone-lip);
+  color: var(--night); font-size: var(--channel-type); font-weight: 700;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  line-height: 1.4; border-radius: 999px;
+}
+.tile__channel--t0 { --tone: #ffdc55; --tone-lip: #e2a72c; }
+.tile__channel--t1 { --tone: #64e4d4; --tone-lip: #35b8a8; }
+.tile__channel--t2 { --tone: #ff95b5; --tone-lip: #e0668c; }
+.tile__channel--t3 { --tone: #8fb8ff; --tone-lip: #5f8fe6; }
+.tile__channel--t4 { --tone: #ffad3a; --tone-lip: #dc7d14; }
+.tile__channel--t5 { --tone: #c9a6ff; --tone-lip: #9a72e0; }
+.tile__dur {
+  font-size: var(--channel-type); padding: .12em .42em; border-radius: .42em;
+  background: rgba(8,10,28,.92); bottom: .6em; right: .6em;
+}
+.tile__progress { height: 8px; background: #444b70; }
+/* Focus: the card lifts and the pill pops, both at once with no transition.
+   The ring is the shared .bt-focus-ring below, so no card paints its own ring. */
+.tile:focus, .browse__card:focus {
+  transform: translate3d(0, var(--lift), 0); box-shadow: none; border-color: var(--lip);
+}
+.tile:focus .tile__channel { transform: translate3d(0, -.2em, 0); }
+
+/* The ONE focus ring (js/focusring.js). It is sized once per target size and
+   then moved with transform only. Its glide is the only focus animation. */
+.bt-focus-ring {
+  position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 46;
+  box-sizing: border-box; border: var(--ring) solid var(--sun); border-radius: 1.8vw;
+  pointer-events: none; opacity: 0; contain: layout style;
+  transform: translate3d(0, 0, 0); will-change: transform;
+}
+.bt-focus-ring.is-on { opacity: 1; }
+.tile .tile__play {
+  left: .85vw; top: .85vw; width: 2.75vw; height: 2.75vw; margin: 0;
+  background: var(--sun); box-shadow: none; transition: none; transform: none;
+}
+.tile .tile__play::after { border-width: .53vw 0 .53vw .88vw; border-left-color: var(--night); }
+.tile:hover:not(:focus), .browse__card:hover:not(:focus) {
+  box-shadow: 0 0 0 3px var(--mint); transform: none;
+}
+.tile:hover:not(:focus) .tile__play { opacity: 0; }
+.browse__cardname { font-size: var(--card-type); font-weight: 600; padding: .8em; }
+.browse__picker, .browse .feed { padding-bottom: 64px; }
+.feed::-webkit-scrollbar, .home-row::-webkit-scrollbar, .browse__picker::-webkit-scrollbar { display: none; }
+
+.splash__badge { width: 130px; height: 120px; }
+.splash__spinner { margin-top: 28px; }
+.onboarding::before {
+  content: ""; display: block; height: 146px; width: 100%; max-width: 800px;
+  background-image: url(surfer.svg), url(orbit.svg);
+  background-position: calc(50% - 132px) center; background-size: 800px auto; background-repeat: no-repeat;
+}
+.onboarding__list { max-width: 670px; }
+.onboarding__item { background: var(--deck); border: 0; box-shadow: none; }
+.onboarding__text { color: var(--moon); }
+.onboarding__icon { color: var(--mint); }
+.onboarding__item:nth-child(2) .onboarding__icon { color: #ff95b5; }
+.onboarding__item:last-child .onboarding__icon { color: var(--sun); }
+.onboarding .bt-btn, .message .bt-btn { background: var(--sun); color: var(--night); border: 0; }
+.onboarding .bt-btn:focus, .message .bt-btn:focus { box-shadow: 0 0 0 4px var(--night), 0 0 0 8px white; }
+
+/* The parent and extra-time gates share one keypad. */
+.parent:not(.parent--dash) { background: rgba(9,11,34,.92); }
+.parent__gate {
+  color: var(--moon); background: var(--deck);
+  border: 2px solid #42496d; box-shadow: none;
+}
+.parent__gate-badge { background: var(--sun); color: var(--night); box-shadow: none; }
+.parent__gate .parent__title { color: var(--moon); }
+.parent__gate-sub, .parent__gate-foot { color: var(--mist); }
+.parent__gate .parent__challenge { background: var(--night); color: var(--moon); }
+.parent__gate .parent__answer { color: var(--mint); }
+.parent__gate .parent__challenge[tabindex="-1"] { outline: none; }
+.parent__gate .parent__challenge .parent__answer {
+  display: inline-block; min-width: 2em; min-height: 0; margin: 0;
+  font: inherit; letter-spacing: 0; text-align: left;
+}
+.parent__gate .parent__status { color: #ffb4c8; }
+.parent__gate .parent__key, .parent__gate .closebtn {
+  background: #373f69; color: var(--moon); border: none; box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.parent__gate .parent__key--del { color: #ffb4c8; }
+.parent__gate .parent__key--ok { background: var(--mint); color: var(--night); }
+.parent__gate .parent__key:hover, .parent__gate .closebtn:hover {
+  box-shadow: 0 0 0 3px var(--mint);
+}
+/* Click retains focus. Gold takes precedence while the pointer stays on a key. */
+.parent__gate .parent__key:focus, .parent__gate .closebtn:focus {
+  background: var(--sun); color: var(--night); box-shadow: 0 0 0 3px var(--sun);
+}
+.parent__gate .parent__key:active, .parent__gate .closebtn:active {
+  background: #ffbd43; color: var(--night); box-shadow: 0 0 0 3px var(--sun);
+}
+
+/* Scope dashboard tokens to the parent area. The keypad is a sibling. */
+.parent--dash, .pdash {
+  --control: #373f69;
+  --line: #42496d;
+  --rose: #ffb4c8;
+  --pv-ring-indigo: 0 0 0 3px var(--mint);
+  --pv-ring-orange: var(--pv-ring-indigo);
+  --pv-bg: var(--night);
+  --pv-card: var(--deck);
+  --pv-line: var(--line);
+  --pv-ink: var(--moon);
+  --pv-ink-soft: var(--mist);
+  --pv-indigo: var(--mint);
+  --pv-indigo-soft: var(--night);
+  --pv-orange: var(--sun);
+  --pv-orange-soft: var(--night);
+  --pv-danger: var(--rose);
+  --ink: var(--moon);
+  --ink-soft: var(--mist);
+  --border-strong: var(--line);
+  --focus: var(--sun);
+  background: var(--night); color: var(--moon);
+}
+.pdash__rail { border: 0; background: var(--deck); }
+.pdash__brand-badge { background: url(signal.svg) center/contain no-repeat; }
+.pdash__brand-badge .bt-icon { display: none; }
+.pdash__navitem, .pdash__done { color: var(--moon); }
+.pdash__navitem.active { background: var(--night); color: var(--mint); box-shadow: none; }
+.pdash__navitem.active::after {
+  content: ""; margin-left: auto; width: 9px; height: 9px;
+  border-radius: 50%; background: currentColor;
+}
+.pdash__pagetitle { color: var(--moon); letter-spacing: -.035em; }
+.pdash__body { padding: 6px; }
+.pdash .pcard, .pdash .chcard, .pdash .pchip { box-shadow: none; }
+.pdash .chadd { margin-top: 14px; }
+.pdash .parent__overview { max-width: none; }
+.pdash .pcard__iconbtn { align-items: center; justify-content: center; }
+.pdash .povw__leftpill, .pdash .chbadge, .pdash .povw__safe-ico,
+.pdash .pchip__ico, .pdash .pcard__ico, .pdash .povw__lib-ico {
+  background: var(--night); color: var(--mint);
+}
+.pdash .pcard__ico--amber, .pdash .pchip--amber .pchip__ico,
+.pdash .povw__big-used, .pdash .mstep__num { color: var(--sun); }
+.pdash .parent__meter, .pdash .msld__track { background: var(--line); }
+.pdash .parent__meter-fill { background: var(--mint); }
+.pdash .parent__meter-fill.is-full { background: var(--rose); }
+.pdash .povw__safe { background: var(--night); border-color: transparent; }
+
+/* Give the focus ring room inside nested scroll areas. */
+.pdash .parent__grid, .pdash .parent__list { padding: 6px; }
+.pdash .parent__grid { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }
+.pdash .parent__tile { min-width: 0; }
+.pdash .parent__tilename { margin: 10px 0 0; word-break: break-word; }
+.pdash .parent__tileimg { background: var(--night); }
+.pdash .parent__input { font-family: var(--body); font-size: 20px; }
+.pdash .parent__input::placeholder { color: var(--mist); }
+.pdash .chsafe { background: var(--deck); color: var(--moon); }
+.pdash .chsafe__title { color: var(--sun); }
+.pdash .parent__subsubtitle { margin: 0 0 12px; font-size: 24px; }
+.pdash .parent__blocked .parent__status {
+  padding: 24px; background: var(--deck); border-radius: 16px;
+}
+.pdash .parent__blocked .parent__list { margin-bottom: 20px; }
+.pdash .parent__rowcopy { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+.pdash .parent__rowtitle { font-size: 20px; font-weight: 600; }
+.pdash .parent__rowmeta { color: var(--mist); margin-top: 4px; }
+.pdash .parent__blocked .parent__btn { flex-shrink: 0; }
+
+/* Settings use the same track and fill colors as the Home timer. */
+.pdash .parent__limits { max-width: 1040px; }
+.pdash .pcard--grey, .pdash .pcard--blue { background: var(--deck); border-color: var(--line); }
+.pdash .pbed__enable { background: var(--night); }
+.pdash .pbed__ring-track { stroke: var(--line); }
+.pdash .pbed__ring-arc { stroke: var(--mint); }
+.pdash .pbed__ring-moon { color: var(--sun); }
+.pdash .msld__knob { border-color: var(--deck); box-shadow: none; }
+.pdash .msld__track:hover .msld__knob { box-shadow: 0 0 0 3px var(--mint); }
+.pdash .msld__track:active .msld__knob { background: var(--sun); }
+.pdash .parent__limit-card.is-off .parent__row--stack { opacity: 1; }
+.pdash .parent__limit-card.is-off .ptime__time { color: var(--mist); }
+.pdash .bt-switch { background: #687497; }
+.pdash .bt-switch.is-on { background: var(--mint); }
+.pdash .bt-switch__knob { background: var(--night); box-shadow: none; }
+
+/* One interaction order for navigation, form controls and action buttons. */
+.pdash .pdash__done, .pdash .pcard__iconbtn, .pdash .msld__btn,
+.pdash .ptime__btn, .pdash .prefresh {
+  background: var(--control); color: var(--moon); box-shadow: none;
+}
+.pdash .bt-cta, .pdash .psave, .pdash .parent__btn {
+  background: var(--mint); color: var(--night); font-weight: 600;
+}
+.pdash .chremove, .pdash .pcard__iconbtn[aria-label="Clear watch history"] {
+  color: var(--rose); border-color: var(--rose); background: var(--night);
+}
+.pdash button, .pdash input { -webkit-tap-highlight-color: transparent; scroll-margin: 8px; }
+.pdash button:enabled:hover, .pdash input:hover { box-shadow: 0 0 0 3px var(--mint); }
+.pdash button.pdash__navitem:hover { color: var(--moon); }
+.pdash button.chremove:hover { background: var(--night); }
+.pdash .parent__tile:hover { border-color: var(--mint); }
+.pdash .parent__input:focus { border-color: var(--sun); box-shadow: 0 0 0 3px var(--sun); }
+.pdash button:enabled:focus {
+  background: var(--sun); color: var(--night); border-color: var(--sun);
+  box-shadow: 0 0 0 3px var(--sun);
+}
+.pdash button:enabled:active {
+  background: #ffbd43; color: var(--night); border-color: var(--sun);
+  box-shadow: 0 0 0 3px var(--sun);
+}
+.pdash button:disabled { background: var(--line); color: var(--mist); box-shadow: none; }
+@media (min-width: 1200px) {
+  .pdash__pagehead { background: url(surfer.svg) right center/38% auto no-repeat, url(orbit.svg) right center/38% auto no-repeat; }
+}
+@media (max-width: 1120px) {
+  .pdash .parent__limits-group { flex-direction: column; }
+  .pdash .parent__limits-group > * + * { margin-left: 0; }
+  .pdash .chcols { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  .pdash .parent__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdash .parent__input { font-size: 16px; padding: 10px; }
+  .pdash .parent__searchrow { flex-wrap: nowrap; }
+  .pdash .parent__searchrow > * + * { margin-left: 10px; }
+  .pdash .chcard, .pdash .parent__blocked .parent__row { flex-wrap: wrap; padding: 14px; }
+  .pdash .chcard__tx, .pdash .parent__rowcopy { flex-basis: 50%; }
+  .pdash .chcard .chremove, .pdash .parent__blocked .parent__btn { margin: 12px 0 0; width: 100%; }
+  .pdash .parent__btn--sm, .pdash .parent__rowtitle { font-size: 16px; }
+  .pdash .parent__subsubtitle, .pdash .parent__status { font-size: 18px; }
+  .pdash .parent__current { max-height: 46vh; flex: none; }
+  .pdash .ptime > * + * { margin-left: 8px; }
+  .pdash .ptime__display { min-width: 0; }
+  .pdash .ptime__time { font-size: 34px; }
+}
+@media (min-width: 1280px) {
+  .pdash__rail { padding: 48px 32px 48px 48px; width: 330px; flex-basis: 330px; }
+  .pdash__main { padding: 46px 56px 36px; }
+  .pdash__navitem, .pdash__done, .pdash__pagesub { font-size: 22px; }
+  .pdash .parent__subtitle, .pdash__brand-name { font-size: 26px; }
+  .pdash .parent__overview > .pcard { margin: 0 0 20px; }
+  .povw__safe-name, .chcard__name, .pdash .parent__meter-sub { font-size: 21px; }
+  .povw__safe-sub, .chremove, .povw__lib-sub, .povw__leftpill { font-size: 18px; }
+  .pcard__head .pcard__iconbtn { width: 48px; height: 48px; }
+  .feed--sections, .browse .feed, .browse__picker { scroll-padding-bottom: 2vw; }
+}
+/* Fit the read-only summary on a 720p TV without a scroll target. */
+@media (min-width: 1200px) and (max-height: 900px) {
+  .pdash__pagehead { background-size: auto 100%; }
+  .pdash .parent__limits { padding: 0; }
+  .pdash .parent__limits-group { margin-top: 8px; }
+  .pdash .parent__limit-card { padding: 16px 22px; margin-bottom: 0; }
+  .pdash .pbed__ring, .pdash .pbed__ring > svg { width: 102px; height: 102px; }
+  .pdash .pbed__enable, .pdash .pchips { margin-top: 12px; }
+  .pdash .parent__results { max-height: none; }
+  .pdash .parent__searchrow .parent__input { padding: 12px; font-size: 17px; }
+  .pdash__rail { width: 268px; flex-basis: 268px; padding: 32px; }
+  .pdash__main { padding: 24px 36px; }
+  .pdash__pagehead { margin-bottom: 10px; }
+  .pdash__pagetitle { font-size: 30px; }
+  .pdash__pagesub { font-size: 17px; margin-top: 2px; }
+  .pdash .parent__overview .pcard { padding: 9px 18px; margin: 0; }
+  .pdash .parent__overview > .povw__row { margin-bottom: 12px; }
+  .pdash .parent__overview > .pcard + .pcard { margin-top: 12px; }
+  .pdash .parent__subtitle { font-size: 20px; margin-bottom: 4px; }
+  .pdash .parent__stat, .povw__safe { padding: 8px; }
+  .povw__bigrow, .pcard__head { margin-bottom: 0; }
+  .povw__safe-name, .povw__safe-sub, .povw__lib-sub { font-size: 16px; }
+  .povw__lib-ico { display: none; }
+  .pdash__brand-name { font-size: 20px; }
+  .pdash .parent__overview { padding: 0; }
+  .pdash .parent__meter { margin: 6px 0; height: 12px; }
+  .pdash .parent__stat-num, .povw__big-used { font-size: 32px; }
+  .povw__safegrid { grid-gap: 8px; }
+  .povw__safe { padding: 4px 8px; }
+}
+@media (max-width: 1279px) {
+  :root { --thumb: 16.8vw; --card-type: 1.85vw; --channel-type: 1.55vw; --space: 2vw; --ring: 4px; }
+  .home-row .tile { width: calc((100vw - 2 * var(--edge) - 2 * var(--space)) / 3); }
+  .brand__badge { width: 5vw; height: 4.7vw; }
+  .brand__name { font-size: 3.3vw; }
+  .topbar__right, .brand { gap: 0; }
+  .topbar .parents-btn, #refresh-btn, .time-pill .time-remaining { font-size: 1.6vw; }
+  .time-pill > * + * { margin-left: .65vw; }
+  .time-pill { padding-right: .4vw; }
+  .topbar .bt-icon, .time-pill .time-icon .bt-icon { width: 1.8vw; height: 1.8vw; }
+
+  .home-section__title { font-size: 2.7vw; }
+  .home-section:first-child .home-section__title, .browse__head { min-height: 10vw; font-size: 3.6vw; }
+  .tile, .browse__card { border-radius: 1.7vw; }
+  .browse__head { --sky-edge: 8vw; }
+}
+@media (max-width: 767px) {
+  :root { --thumb: 25.2vw; --card-type: 16px; --channel-type: 13px; --edge: 4vw; --space: 3vw; --ring: 3px; }
+  .topbar { padding: 18px var(--edge) 8px; flex-wrap: nowrap; }
+  .topbar__right { width: auto; }
+  .brand__badge { width: 40px; height: 38px; }
+  .brand > * + * { margin-left: 7px; }
+  .brand__name { font-size: 28px; }
+  .time-pill { padding: 0; }
+  .time-pill > * + * { margin-left: 6px; }
+  .time-pill .time-remaining { font-size: 14px; }
+  .time-pill .time-icon .bt-icon { width: 18px; height: 18px; }
+  .time-pill__bar { width: 9vw; height: 5px; }
+  .feed--sections { padding-bottom: 94px; }
+  .home-section__title { font-size: 20px; }
+  .home-section:first-child .home-section__title, .browse__head {
+    min-height: 68px; font-size: 24px; --sky-edge: 0px; --sky-size: 64vw; padding-right: 40vw;
+  }
+  .browse__head::after { display: none; }
+  .browse__head { margin-top: 0; background: none; padding-right: 74px; }
+  .home-row .tile { width: calc((100vw - 2 * var(--edge) - var(--space)) / 2); }
+  .home-grid, .home-row { padding-top: 9px; padding-bottom: 12px; }
+  .tile, .browse__card { border-radius: 14px; border-bottom-width: 4px; }
+  .tile, .browse__card { padding: 4px 4px 0; }
+  .tile__thumb, .tile__thumb img, .browse__cardthumb { border-radius: 10px; }
+  /* Touch screens have no remote focus. */
+  .bt-focus-ring { display: none; }
+  .tile .tile__play { width: 27px; height: 27px; top: 7px; left: 7px; }
+  .tile .tile__play::after { border-width: 6px 0 6px 9px; }
+  .tile__body { padding: 10px; }
+  .tile__progress { height: 5px; }
+  .tabbar { background: var(--night); border-color: var(--deck); }
+  .tabbar__item { color: var(--mist); }
+  .tabbar__item.is-active, .tabbar__item:focus, .tabbar__item:active { color: var(--sun); background: var(--deck); }
+  .message { padding: 20px; font-size: 27px; }
+  .message__hint { font-size: 18px; }
+  .pdash__nav { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px; padding: 7px; }
+  .pdash__nav > * + * { margin: 0; }
+  .pdash__navitem { padding: 10px 7px; font-size: 15px; }
+  .pdash__navitem > * + * { margin-left: 6px; }
+  .pdash .pcard { padding: 16px; }
+  .povw__bigrow, .pcard__head { flex-wrap: wrap; }
+}
+@media (max-height: 860px), (max-width: 767px) {
+  .onboarding { padding: 22px; overflow: auto; }
+  .onboarding::before { height: 94px; background-size: 490px auto; background-position: calc(50% - 80px) center; }
+  .onboarding__title { font-size: 30px; margin-bottom: 18px; }
+  .onboarding__text { font-size: 17px; }
+  .onboarding__item { padding: 12px; }
+  .onboarding .bt-btn { font-size: 20px; padding: 12px 24px; }
+  .parent:not(.parent--dash) { padding: 15px; }
+  .parent__panel.parent__gate { padding: 18px; max-height: calc(100vh - 30px); overflow-y: auto; }
+  .parent__gate-badge { height: 44px; width: 44px; margin-bottom: 6px; }
+  .parent__gate .parent__title { font-size: 26px; }
+  .parent__gate-sub { font-size: 16px; margin-bottom: 10px; }
+  .parent__gate .parent__challenge { font-size: 30px; padding: 10px 0; margin-bottom: 6px; }
+  .parent__gate .parent__key { padding: 8px 0; font-size: 23px; }
+  .parent__gate-foot { margin-top: 10px; }
+}
+@media (max-height: 570px) {
+  .onboarding { justify-content: flex-start; }
+  .onboarding::before, .parent__gate-foot { display: none; }
+  .onboarding__list > * + * { margin-top: 6px; }
+  .onboarding__list { margin-bottom: 12px; }
+}
+/* Keep the gold focus state instant. A held arrow skips both delayed effects. */
+@media (prefers-reduced-motion: no-preference) {
+  .bt-focus-ring.is-gliding { transition: transform 140ms cubic-bezier(.16, 1, .3, 1); }
+  .tile:focus .tile__play { animation: bt-play 200ms ease-out 260ms; }
+  .splash.is-hidden + .onboarding.hidden + #app:not(.at-limit) .brand__badge {
+    transform-origin: 50% 80%;
+    animation: bt-hello 520ms ease-in-out 260ms;
+  }
+}
+@keyframes bt-hello {
+  0%, 100% { transform: translateY(0) rotate(-7deg); }
+  20% { transform: translateY(2px) rotate(-12deg); }
+  48% { transform: translateY(-6px) rotate(9deg); }
+  78% { transform: translateY(0) rotate(-10deg); }
+}
+@keyframes bt-play {
+  0%, 100% { transform: translateX(0); }
+  45% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile, .browse__card, .splash { transition: none; }
+  .tile:focus, .browse__card:focus, .tile:focus .tile__channel { transform: none; }
+}
+
+/* End screens share the same controls. Only the illustration changes. */
+.alldone {
+  background: var(--night) url(stardust.svg) center / 680px 460px repeat;
+  color: var(--moon);
+  padding: 24px;
+  overflow-y: auto;
+}
+.alldone__card {
+  width: 100%; max-width: 920px; flex: none;
+  padding: 0 16px 4vh;
+}
+.alldone .alldone__title {
+  font-weight: 800; font-size: 76px; line-height: 1.15; letter-spacing: -.04em;
+}
+.alldone__sub { margin: 16px 0 48px; font-size: 30px; color: var(--mist); }
+.alldone__btn {
+  background: var(--deck); color: var(--moon); border-radius: 999px;
+  font: 600 26px/1.4 var(--body); padding: 18px 34px;
+  outline: none; -webkit-tap-highlight-color: transparent;
+}
+.alldone__btn:hover { box-shadow: 0 0 0 4px var(--mint); }
+.alldone__btn:focus {
+  color: var(--night); background: var(--sun); box-shadow: 0 0 0 3px var(--sun);
+}
+.alldone__btn:focus:hover { box-shadow: 0 0 0 4px var(--night), 0 0 0 7px var(--mint); }
+.alldone__btn:active { background: #ffbd43; color: var(--night); }
+@media (max-width: 1000px), (max-height: 800px) {
+  .alldone .alldone__title { font-size: 52px; }
+  .alldone__sub { font-size: 24px; margin: 12px 0 34px; }
+  .alldone__btn { font-size: 22px; padding: 14px 28px; }
+}
+@media (max-width: 600px), (max-height: 500px) {
+  .alldone { padding: 12px; }
+  .alldone__card { padding: 0 4px; margin: auto; }
+  .alldone .alldone__title { font-size: 34px; }
+  .alldone__sub { font-size: 18px; margin: 10px auto 22px; max-width: 300px; }
+  .alldone__btn { font-size: 17px; padding: 12px 22px; }
+}
+
+/* Playback and quick actions use the same remote feedback as Home. */
+.stillwatching, .playback-error {
+  color: var(--moon); background: var(--night) url(stardust.svg) center / 680px 460px repeat;
+  padding: 20px; text-align: center;
+}
+.playback-error {
+  height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.stillwatching::before, .playback-error::before {
+  content: ""; width: 220px; max-width: 100%; height: 19vh; max-height: 200px;
+  background: url(signal.svg) center / contain no-repeat;
+}
+.stillwatching .alldone__title, .playback-error h2 {
+  font-size: 56px; font-weight: 800; letter-spacing: -.04em;
+  line-height: 1.2; margin: 32px 0 40px;
+}
+.playback-error__actions { display: flex; }
+.playback-error button {
+  padding: 16px 38px; border: none; border-radius: 999px;
+  font: 600 26px/1.4 var(--body); cursor: pointer; outline: none;
+}
+.playback-error button + button { margin-left: 22px; }
+.quick-block__panel { background: var(--deck); color: var(--moon); border: 2px solid #42496d; }
+.quick-block__title { font-weight: 700; }
+.quick-block__meta { color: var(--mist); word-break: break-word; }
+.quick-block__btn, .playback-error button, .player .closebtn, .browse .closebtn {
+  background: #373f69; color: var(--moon); border-color: transparent;
+}
+.quick-block__btn:hover, .playback-error button:hover, .player .closebtn:hover, .browse .closebtn:hover {
+  box-shadow: 0 0 0 3px var(--mint);
+}
+.quick-block__btn:focus, .playback-error button:focus, .player .closebtn:focus, .browse .closebtn:focus {
+  background: var(--sun); color: var(--night); box-shadow: 0 0 0 3px var(--sun);
+}
+.quick-block__btn:active, .playback-error button:active { background: #ffbd43; color: var(--night); }
+@media (max-width: 767px), (max-height: 520px) {
+  .stillwatching .alldone__title, .playback-error h2 { font-size: 30px; margin: 20px 0 26px; }
+  .playback-error button { padding: 12px 24px; font-size: 18px; }
+}
+
+/* The mobile dashboard keeps navigation in view and scrolls only the tab body. */
+.history-label { display: none; }
+.pdash--mobile { height: 100%; min-height: 0; flex-direction: column; }
+.pdash--mobile .pdash__rail {
+  width: 100%; flex: none; padding: 6px 10px 0; display: grid;
+  grid-template-columns: 1fr auto; align-items: center;
+}
+.pdash--mobile .pdash__brand { margin: 0 0 0 6px; }
+.pdash--mobile .pdash__brand-badge { width: 40px; height: 38px; flex-basis: 40px; transform: rotate(-7deg); }
+.pdash--mobile .pdash__brand-text { margin-left: 7px; }
+.pdash--mobile .pdash__brand-name { font-size: 28px; font-weight: 800; letter-spacing: -.055em; }
+.pdash--mobile .pdash__brand-sub, .pdash--mobile .pdash__pagehead,
+.pdash--mobile .pdash__navico, .pdash--mobile .pdash__navitem.active::after { display: none; }
+.pdash--mobile .pdash__railfoot { grid-area: 1 / 2; margin: 0; }
+.pdash--mobile .pdash__done { width: 44px; height: 44px; padding: 0; font: 26px/1 sans-serif; background: transparent; }
+.pdash--mobile .pdash__nav {
+  /* One row, one equal column per tab (4 or 5 with Devices). */
+  grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  grid-gap: 0; padding: 0; overflow: visible;
+}
+.pdash--mobile .pdash__navitem {
+  min-width: 0; justify-content: center; padding: 0; margin: 0; height: 46px;
+  font-size: 13px; font-weight: 500; border-radius: 0; border-bottom: 3px solid transparent;
+}
+.pdash--mobile .pdash__navitem .pdash__navlabel { margin: 0; }
+.pdash--mobile button.pdash__navitem:enabled { color: var(--mist); background: transparent; box-shadow: none; }
+.pdash--mobile button.pdash__navitem.active { color: var(--sun); border-bottom-color: currentColor; }
+@media (hover: hover) {
+  .pdash--mobile button.pdash__navitem:focus:not(.active) { box-shadow: inset 0 0 0 2px var(--sun); }
+}
+.pdash--mobile .pdash__main { padding: 0; }
+.pdash--mobile .pdash__body { padding: 16px; }
+.pdash--mobile .parent__tab-content { margin: auto; max-width: 780px; }
+.pdash--mobile .pcard { padding: 16px; margin: 0; border-radius: 18px; }
+.pdash--mobile .parent__subtitle, .pdash--mobile .parent__subsubtitle,
+.pdash--mobile .pcard__title { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
+.pdash--mobile .parent__status { font-size: 14px; min-height: 0; margin: 8px 0; }
+.pdash--mobile .parent__btn, .pdash--mobile .bt-cta, .pdash--mobile .psave {
+  min-height: 46px; font-size: 15px; padding: 10px 15px;
+}
+
+/* Overview */
+.pdash--mobile .parent__overview { padding: 0; }
+.pdash--mobile .parent__overview > .povw__row { display: block; margin: 0; }
+.pdash.pdash--mobile .parent__overview > .pcard { margin-top: 14px; }
+.pdash--mobile .povw__lib, .pdash--mobile .povw__time .pcard__sub { display: none; }
+.pdash--mobile .pcard__head { margin-bottom: 4px; }
+.pdash--mobile .pcard__head .parent__subtitle { margin: 0; }
+.pdash--mobile .pcard__iconbtn { width: 44px; height: 44px; }
+.pdash--mobile .povw__bigrow { align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.pdash--mobile .povw__big-used { font-size: 34px; }
+.pdash--mobile .povw__big-total { font-size: 18px; }
+.pdash--mobile .povw__leftpill { font-size: 13px; padding: 6px 10px; }
+.pdash--mobile .parent__meter { height: 9px; margin: 10px 0; }
+.pdash--mobile .parent__meter-sub { font-size: 14px; }
+.pdash--mobile .parent__stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pdash--mobile .parent__stats .parent__stat { padding: 4px; margin: 0; background: transparent; min-width: 0; }
+.pdash--mobile .parent__stat-num { font-size: 24px; color: var(--mint); }
+.pdash--mobile .parent__stat-label { font-size: 12px; line-height: 1.35; }
+.pdash--mobile .parent__overview .bt-cta { width: 100%; margin-top: 12px; }
+.pdash--mobile .povw__safegrid { grid-gap: 12px; }
+.pdash--mobile .povw__safe { padding: 0; background: transparent; }
+.pdash--mobile .povw__safe-name { font-size: 14px; }
+.pdash--mobile .povw__safe-sub { font-size: 13px; }
+.pdash--mobile .pcard__iconbtn.history-action {
+  width: 100%; height: 48px; display: flex; font: 500 14px var(--body);
+}
+.pdash--mobile .history-label { display: inline; margin-left: 8px; }
+
+/* Channels and Blocked share a compact list with trailing actions. */
+.pdash--mobile .chcols { display: flex; flex-direction: column; grid-gap: 0; }
+.pdash--mobile .chcol--right { display: contents; }
+.pdash--mobile .parent__searchrow { order: -3; margin: 0; flex-wrap: nowrap; }
+.pdash--mobile .parent__input { font-size: 16px; padding: 10px; min-width: 0; height: 46px; }
+.pdash--mobile .chcol--right > .parent__status { order: -2; }
+.pdash--mobile .parent__results { order: -1; margin: 16px 0; }
+.pdash--mobile .parent__grid {
+  display: flex; grid-gap: 0; overflow-x: auto; padding: 4px; max-height: none;
+}
+.pdash--mobile .parent__tile { flex: 0 0 110px; padding: 10px; }
+.pdash--mobile .parent__tile + .parent__tile { margin-left: 10px; }
+.pdash--mobile .parent__tileimg { width: 54px; height: 54px; }
+.pdash--mobile .parent__tilename { font-size: 13px; }
+.pdash--mobile .parent__current, .pdash--mobile .parent__list,
+.pdash--mobile .parent__results { max-height: none; overflow: visible; padding: 0; }
+.pdash--mobile .chcol__head { margin: 0 0 10px; }
+.pdash--mobile .chcol__head .parent__subtitle { margin: 0; }
+.pdash--mobile .chbadge { font-size: 12px; padding: 4px 9px; }
+.pdash--mobile .chcard, .pdash--mobile .parent__blocked .parent__row {
+  padding: 10px; margin: 0 0 8px; flex-wrap: nowrap;
+}
+.pdash--mobile .chcard__av { width: 38px; height: 38px; font-size: 17px; }
+.pdash--mobile .chcard__tx, .pdash--mobile .parent__rowcopy { flex: 1 1 0; margin-left: 10px; }
+.pdash--mobile .parent__rowcopy:first-child { margin-left: 0; }
+.pdash--mobile .chcard__name, .pdash--mobile .parent__rowtitle {
+  white-space: normal; overflow-wrap: anywhere; font-size: 14px;
+}
+.pdash--mobile .parent__rowmeta { font-size: 12px; overflow-wrap: anywhere; }
+.pdash--mobile .chcard__meta, .pdash--mobile .chremove-suffix { display: none; }
+.pdash--mobile .chcard .chremove, .pdash--mobile .parent__blocked .parent__btn {
+  width: auto; min-height: 44px; margin: 0 0 0 8px; padding: 6px 10px; font-size: 13px; border-radius: 12px;
+}
+.pdash--mobile .parent__thumb { width: 60px; height: 38px; object-fit: cover; }
+.pdash--mobile .parent__blocked .parent__status { padding: 16px; margin-bottom: 20px; }
+.pdash--mobile .chadd__title, .pdash--mobile .chsafe__title { font-size: 16px; }
+.pdash--mobile .chadd__sub, .pdash--mobile .chsafe__body { font-size: 14px; }
+
+/* One save action applies both limits. */
+.pdash--mobile .parent__limits { padding: 0; }
+.pdash--mobile .parent__limits > .parent__subtitle, .pdash--mobile .pbed__ring { display: none; }
+.pdash--mobile .parent__limits-group { margin: 0; display: grid; grid-template-columns: 1fr; grid-gap: 14px; }
+.pdash--mobile .parent__limits-group > .pcard { margin: 0; }
+.pdash--mobile .pcard__title { margin: 0; }
+.pdash--mobile .pcard__sub { font-size: 13px; }
+.pdash--mobile .mstep__num { font-size: 38px; }
+.pdash--mobile .mstep__unit { font-size: 16px; }
+.pdash--mobile .mstep__big { margin: 8px 0; }
+.pdash--mobile .msld__scale { font-size: 11px; margin-top: 4px; }
+.pdash--mobile .ptime__time { font-size: 30px; }
+.pdash--mobile .pbed__enable { margin-top: 10px; padding: 8px 12px; width: 100%; }
+.pdash--mobile .pbed__enable-label { font-size: 15px; }
+.pdash--mobile .bt-switch::after {
+  content: ""; position: absolute; top: -7px; bottom: -7px; left: 0; right: 0;
+}
+.pdash--mobile .psave-row { margin-top: 14px; }
+.pdash--mobile .pchips { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 6px; margin-top: 16px; }
+.pdash--mobile .pchips .pchip { margin: 0; padding: 10px 4px; justify-content: center; text-align: center; }
+.pdash--mobile .pchip__ico { display: none; }
+.pdash--mobile .pchip > * + * { margin: 0; }
+.pdash--mobile .pchip__label, .pdash--mobile .pchip__val { font-size: 12px; }
+@media (max-width: 359px) {
+  .pdash--mobile .pdash__brand-name { font-size: 24px; }
+  .pdash--mobile .pdash__navitem { font-size: 11px; }
+  .pdash--mobile .pdash__body { padding: 12px; }
+  .pdash--mobile .pcard { padding: 12px; }
+}
+@media (min-width: 700px) {
+  .pdash--mobile .parent__limits-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdash--mobile .povw__safegrid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* A 32px disc inside a 48px touch target, including the transparent rim. */
+@media (max-width: 1279px) {
+  .browse .closebtn, .player .closebtn, .parent__gate .closebtn {
+    top: 10px; right: 10px; width: 48px; height: 48px; padding: 0;
+    box-sizing: border-box; border: 8px solid transparent; background-clip: padding-box;
+    font: 18px/1 sans-serif;
+  }
+  .pdash--mobile .pdash__done { font-size: 23px; }
+}
+
+/* Handheld screens use the same breakpoint as the touch close controls. */
+@media (max-width: 1279px) {
+  /* Android can start selection after the menu appears under a held finger. */
+  .tile, .tile *, .quick-block, .quick-block * {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .tile img { -webkit-user-drag: none; }
+  .splash { padding: 16px; text-align: center; }
+  .splash__name { font-size: 52px; }
+  .splash__tag { font-size: 19px; }
+  .splash__spinner { margin-top: 16px; }
+  .onboarding__list, .onboarding .onboarding__cta { width: 100%; max-width: 420px; }
+  .onboarding__list { margin-bottom: 18px; }
+  .onboarding__list > * + * { margin-top: 10px; }
+  .onboarding__item { padding: 11px 14px; }
+  .onboarding__item > * + * { margin-left: 10px; }
+  .onboarding__text { font-size: 16px; }
+  .onboarding .onboarding__cta { min-height: 48px; font-size: 19px; }
+  .browse__cardname {
+    margin: 10px; padding: 0; height: 2.5em; line-height: 1.25;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; word-break: break-word;
+  }
+  .browse__head { word-break: break-word; }
+  .tile__channel { padding-left: .55em; padding-right: .55em; }
+  .quick-block { padding: 12px; }
+  .quick-block__panel { padding: 18px; width: 100%; max-width: 460px; }
+  .quick-block__title { font-size: 24px; margin-bottom: 6px; }
+  .quick-block__meta { font-size: 16px; }
+  .quick-block__copy { font-size: 18px; }
+  .quick-block__btn { min-height: 48px; font-size: 17px; padding: 10px 14px; border-radius: 14px; }
+  .quick-block__menu > * + * { margin-top: 9px; }
+  .quick-block__btn:last-child { text-align: center; color: var(--mist); background: var(--night); }
+  .upnext { left: 12px; bottom: 12px; max-width: 72vw; width: 280px; padding: 7px 9px; border-radius: 14px; }
+  .upnext__thumb { width: 68px; height: 39px; margin-right: 9px; }
+  .upnext__label { font-size: 13px; }
+  .upnext__title { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stillwatching__stop { margin-top: 12px; }
+  .message__hint { max-width: 400px; margin: 8px auto 0; }
+  .message__action { margin-top: 14px; }
+  .alldone .parent__gate .parent__title { font-size: 22px; }
+}
+@media (max-width: 767px) {
+  .home-section:first-child .home-section__title {
+    --sky-size: 40vw; padding-right: 29vw; min-height: 52px; font-size: 21px;
+  }
+  [data-section="continue"] .home-row .tile:only-child {
+    width: 100%; display: grid; grid-template-columns: 48% 52%; align-items: center;
+    padding-bottom: 4px;
+  }
+  .tile__body { min-width: 0; padding: 8px; }
+  .browse__cardname { font-size: 15px; margin: 9px 6px; }
+  .onboarding__title { font-size: 26px; }
+}
+@media (max-width: 1279px) and (max-height: 570px) {
+  .onboarding { padding: 12px; }
+  .onboarding__title { margin-bottom: 10px; }
+  .onboarding__item { padding: 6px 12px; }
+  .splash__badge { width: 80px; height: 76px; }
+  .quick-block__panel { max-width: 580px; padding: 14px; }
+  .quick-block__confirm { margin-bottom: 10px; }
+  .quick-block__meta {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .quick-block__menu { display: grid; grid-template-columns: repeat(2, 1fr); grid-gap: 8px; }
+  .quick-block__menu > * + * { margin: 0; }
+  .quick-block__btn { font-size: 16px; text-align: center; }
+  /* Five actions: three columns keep the menu at two rows. */
+  .quick-block__menu--wide { grid-template-columns: repeat(3, 1fr); }
+  .quick-block__menu--wide .quick-block__btn { padding-left: 8px; padding-right: 8px; font-size: 15px; }
+  .stillwatching .alldone__title { margin: 10px 0 16px; }
+  .alldone--day .alldone__sub { max-width: 470px; margin: 8px auto 14px; font-size: 17px; }
+}
+@media (min-width: 480px) and (max-width: 1279px) and (max-height: 570px) {
+  .alldone { padding: 10px; }
+  .alldone .parent__gate {
+    width: 640px; max-width: 100%; display: grid; align-content: center;
+    grid-template-columns: 42% 58%; grid-template-rows: repeat(4, auto);
+    padding: 16px 54px 16px 16px;
+  }
+  .alldone .parent__gate-badge { display: none; }
+  .alldone .parent__gate > :not(.closebtn) { grid-column: 1; align-self: center; }
+  .alldone .parent__gate .parent__pad {
+    grid-column: 2; grid-row: 1 / 5; width: 94%; grid-gap: 8px; margin: 0 0 0 auto;
+  }
+  .alldone .parent__gate .parent__key { min-height: 46px; padding: 6px 0; }
+  .alldone .parent__gate .parent__status { margin: 0; font-size: 16px; }
+  .alldone .parent__gate .closebtn { right: 3px; top: 4px; }
+}
+
+/* Phone Settings refinements (2026-12-21). Phone and tablet only: these rules
+   need .pdash--mobile, which the TV never gets. */
+.pdash--mobile .pbed__enable { cursor: pointer; min-height: 48px; }
+.pdash--mobile .msld__scale { font-size: 12px; }
+.pdash--mobile .pchip__label, .pdash--mobile .pchip__val { font-size: 13px; }
+/* Save limits stays in view while the Settings tab scrolls. */
+.pdash--mobile .parent__limits .psave-row {
+  position: sticky; bottom: 0; z-index: 2; margin-top: 4px; padding: 10px 0;
+  background: var(--night);
+}
+.pdash--mobile .parent__limits .pchips { margin-top: 6px; }
+@media (max-height: 700px) {
+  .pdash--mobile .parent__limits-group { grid-gap: 10px; }
+  .pdash--mobile .mstep__big { margin: 2px 0; }
+  .pdash--mobile .pbed__enable { margin-top: 6px; }
+}
+/* Wide, short screens (a phone on its side): brand, tabs and close share one
+   row, and the status tiles sit beside Save limits. */
+@media (min-width: 540px) and (max-height: 520px) {
+  .pdash--mobile .parent__limits-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdash--mobile .pdash__rail { grid-template-columns: auto 1fr auto; padding-top: 0; }
+  .pdash--mobile .pdash__nav { grid-column: 2; grid-row: 1; margin-left: 12px; }
+  .pdash--mobile .pdash__railfoot { grid-area: 1 / 3; }
+  .pdash--mobile .pdash__brand-name { font-size: 22px; }
+  .pdash--mobile .pdash__body { padding-top: 10px; padding-bottom: 0; }
+  .pdash--mobile .parent__limits {
+    display: grid; grid-template-columns: 1fr 1fr; grid-column-gap: 14px; align-items: center;
+  }
+  .pdash--mobile .parent__limits > * { margin-top: 0; }
+  .pdash--mobile .parent__limits-group { grid-area: 1 / 1 / auto / -1; }
+  .pdash--mobile .parent__limits .psave-row { grid-area: 2 / 1; margin: 0; }
+  .pdash--mobile .parent__limits .pchips { grid-area: 2 / 2; margin: 0; }
+  .pdash--mobile .parent__limits > .parent__status { grid-area: 3 / 1 / auto / -1; }
+}
+@media (min-width: 540px) and (max-width: 699px) and (max-height: 520px) {
+  .pdash--mobile .pdash__brand-name { font-size: 18px; }
+  .pdash--mobile .pdash__nav { margin-left: 4px; }
+  .pdash--mobile .pdash__navitem { font-size: 12px; }
+  .pdash--mobile .pdash__body, .pdash--mobile .pcard { padding: 10px; }
+  .pdash--mobile .pchip__label, .pdash--mobile .pchip__val { font-size: 12px; white-space: nowrap; }
+  .pdash--mobile .pchips .pchip { padding: 8px 2px; }
+  .pdash--mobile .pchips { grid-gap: 4px; }
+  .pdash--mobile .mstep__num { font-size: 32px; }
+  .pdash--mobile .mstep__big { margin: 0; }
+  .pdash--mobile .ptime__time { font-size: 26px; }
+  .pdash--mobile .pbed__enable { margin-top: 2px; }
+  .pdash--mobile .parent__limits .psave-row { padding: 6px 0; }
+}
+/* Phone Settings fills the screen: the two cards share the spare height, so
+   no blank area stays under the status tiles. Short landscape keeps its grid. */
+@media (min-height: 521px) {
+  .pdash--mobile .pdash__body { display: flex; flex-direction: column; }
+  .pdash--mobile .pdash__body > .parent__tab-content { flex: 1 0 auto; width: 100%; margin: 0 auto; }
+  .pdash--mobile .parent__settings,
+  .pdash--mobile .parent__limits { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .pdash--mobile .parent__limits { width: 100%; margin-left: auto; margin-right: auto; }
+  .pdash--mobile .parent__limits-group { flex: 1 0 auto; grid-auto-rows: 1fr; }
+  .pdash--mobile .parent__limits-group > .pcard { display: flex; flex-direction: column; }
+  .pdash--mobile .parent__limits-group > .pcard > .parent__row--stack { flex: 1 0 auto; }
+}
+/* Tall screens have room for larger numbers. */
+@media (min-height: 760px) {
+  .pdash--mobile .mstep__num { font-size: 52px; }
+  .pdash--mobile .ptime__time { font-size: 40px; }
+}
+@media (min-width: 700px) and (min-height: 900px) {
+  .pdash--mobile .mstep__num { font-size: 84px; }
+  .pdash--mobile .mstep__unit { font-size: 24px; }
+  .pdash--mobile .ptime__time { font-size: 64px; }
+  .pdash--mobile .pcard__title { font-size: 24px; }
+  .pdash--mobile .pcard__sub { font-size: 16px; }
+}
+
+/* Feed loader: one orbit spinner. Only .bt-loader__orbit moves (rotate). */
+.bt-loader {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 62vh;
+}
+.bt-loader__ring {
+  position: relative; flex: 0 0 auto; width: 7vw; height: 7vw; box-sizing: border-box;
+  border: .55vw solid #31375a; border-radius: 50%;
+}
+.bt-loader__orbit {
+  position: absolute; top: -.55vw; left: -.55vw; width: 7vw; height: 7vw; box-sizing: border-box;
+  border: .55vw solid transparent; border-top-color: var(--mint); border-radius: 50%;
+  will-change: transform; animation: bt-spin 1.1s linear infinite;
+}
+.bt-loader__planet {
+  position: absolute; top: .1vw; left: .1vw; width: 1.3vw; height: 1.3vw;
+  background: var(--sun); border-radius: 50%;
+}
+.bt-loader__text { margin-top: 2vw; font-size: 1.5vw; font-weight: 600; color: var(--mist); }
+@media (max-width: 1279px) {
+  .bt-loader__ring, .bt-loader__orbit { width: 84px; height: 84px; border-width: 7px; }
+  .bt-loader__orbit { top: -7px; left: -7px; }
+  .bt-loader__planet { top: 1px; left: 1px; width: 16px; height: 16px; }
+  .bt-loader__text { margin-top: 22px; font-size: 18px; }
+}
+@media (max-width: 767px) {
+  .bt-loader__ring, .bt-loader__orbit { width: 64px; height: 64px; border-width: 6px; }
+  .bt-loader__orbit { top: -6px; left: -6px; }
+  .bt-loader__planet { top: 0; left: 0; width: 13px; height: 13px; }
+  .bt-loader__text { margin-top: 18px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .bt-loader__orbit { animation: none; } }
+/* One spinner position for the whole start-up: the splash ring and the feed
+   loader ring both sit at the exact centre of the screen, so the hand-over
+   from splash to feed does not move the spinner. */
+.bt-loader {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1;
+  min-height: 0; pointer-events: none;
+}
+.bt-loader__text { position: absolute; left: 0; right: 0; top: 50%; margin-top: 5.5vw; text-align: center; }
+.splash { box-sizing: border-box; justify-content: flex-end; padding-bottom: calc(50vh + 5.5vw); }
+.splash .splash__spinner { position: absolute; top: 50%; left: 50%; margin: -3.5vw 0 0 -3.5vw; }
+@media (max-width: 1279px) {
+  .bt-loader__text { margin-top: 64px; }
+  .splash { padding-bottom: calc(50vh + 70px); }
+  .splash .splash__spinner { margin: -42px 0 0 -42px; }
+}
+@media (max-width: 767px) {
+  .bt-loader__text { margin-top: 50px; }
+  .splash { padding-bottom: calc(50vh + 56px); }
+  .splash .splash__spinner { margin: -32px 0 0 -32px; }
+}
+
+/* Toast — Orbit look. Sizes to its text (left:50% alone caps the width at
+   half the screen), with a mint status dot. Fades only; no movement. */
+.toast {
+  width: -webkit-max-content; width: max-content;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  text-align: center;
+  background: var(--deck);
+  color: var(--moon);
+  border: 3px solid var(--sun);
+  border-radius: 999px;
+  box-shadow: 0 6px 0 var(--night);
+  padding: 16px 34px 16px 28px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.3;
+}
+.toast::before {
+  content: "";
+  display: inline-block;
+  width: 12px; height: 12px;
+  margin: 0 14px 3px 0;
+  border-radius: 50%;
+  background: var(--mint);
+  vertical-align: middle;
+}
+@media (max-width: 767px) {
+  /* Sit above the bottom tab bar (about 70px tall). */
+  .toast {
+    bottom: 86px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    font-size: 16px;
+    padding: 11px 20px 11px 16px;
+    box-shadow: 0 4px 0 var(--night);
+  }
+  .toast::before { width: 9px; height: 9px; margin: 0 10px 2px 0; }
+}
+
+/* Paused badge over the player (OK toggles playback on the TV). Shown and
+   hidden instantly; no animation over the video. */
+.bt-paused {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 5;
+  display: -webkit-box; display: flex;
+  -webkit-box-orient: vertical; flex-direction: column;
+  -webkit-box-align: center; align-items: center;
+  -webkit-box-pack: center; justify-content: center;
+  pointer-events: none;
+  background: rgba(17, 20, 50, 0.45);
+}
+.bt-paused.hidden { display: none; }
+.bt-paused__badge {
+  width: 9vw; height: 9vw;
+  border-radius: 50%;
+  background: var(--sun);
+  border: .4vw solid var(--night);
+  box-shadow: 0 .5vw 0 var(--night);
+  display: -webkit-box; display: flex;
+  -webkit-box-align: center; align-items: center;
+  -webkit-box-pack: center; justify-content: center;
+}
+.bt-paused__badge svg { width: 4.6vw; height: 4.6vw; margin-left: .5vw; fill: var(--night); }
+.bt-paused__text {
+  margin-top: 1.6vw;
+  padding: .7vw 1.8vw;
+  border-radius: 999px;
+  background: var(--deck);
+  border: 3px solid var(--sun);
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.6vw;
+}
+@media (max-width: 1279px) {
+  .bt-paused__badge { width: 96px; height: 96px; border-width: 4px; box-shadow: 0 6px 0 var(--night); }
+  .bt-paused__badge svg { width: 48px; height: 48px; margin-left: 6px; }
+  .bt-paused__text { margin-top: 16px; padding: 8px 18px; font-size: 18px; }
+}
+
+/* Gate delete key: SVG backspace icon (no font glyph on the TV). */
+.parent__key-icon {
+  width: 1.2em; height: 1.2em;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

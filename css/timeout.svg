@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 560 320">
+  <defs>
+    <path id="spark" d="M0-18Q2-2 15 0Q2 2 0 18Q-2 2-15 0Q-2-2 0-18Z"/>
+  </defs>
+  <g fill="#64e4d4">
+    <use xlink:href="#spark" x="108" y="114"/>
+    <use xlink:href="#spark" x="461" y="178"/>
+    <use xlink:href="#spark" transform="translate(410 45) scale(.66)"/>
+    <circle cx="82" cy="192" r="3"/><circle cx="163" cy="277" r="4"/>
+    <circle cx="486" cy="68" r="4"/><circle cx="122" cy="48" r="4"/>
+  </g>
+  <g fill="#ffdc55">
+    <use xlink:href="#spark" transform="translate(105 269) scale(.7)"/>
+    <use xlink:href="#spark" transform="translate(419 254) scale(.8)"/>
+    <use xlink:href="#spark" transform="translate(496 140) scale(.5)"/>
+  </g>
+</svg>

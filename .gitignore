@@ -1,0 +1,23 @@
+node_modules/
+.DS_Store
+*.wgt
+
+# Deploy-time and local-only config (never commit)
+config/runtime.js
+.env
+.env.*
+.vercel
+dist-web/
+
+# Signing material
+*.p12
+*.jks
+*.keystore
+
+# Local test and ops output
+kv-backup-*.json
+review/
+scratchpad/
+.playwright-mcp/
+
+backups/

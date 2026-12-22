@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# bobo — Bobo TV ops toolkit: tests, checks, deploy, the TV install cycle and
+# household-data admin. Plain bash, no dependencies.
+# Usage: ./bobo <command> [args]   |   ./bobo help
+#
+# Settings come from the environment (or a git-ignored .env file in this folder):
+#   BOBOTV_APP_URL       deployed app URL (default: APP_URL in tv/index.html)
+#   BOBOTV_ADMIN_TOKEN   admin token for `bobo family` (same value as the Vercel env var)
+#   CRON_SECRET          optional; lets `bobo crawl` refresh every channel at once
+#   TV_IP, TV_PORT       TV address for sdb (port default 26101)
+#   TV_NAME              Tizen device name (see `sdb devices`)
+#   SIGN_PROFILE         Tizen Studio certificate profile name
+#   TIZEN_HOME           Tizen Studio folder (default ~/tizen-studio)
+#   TIZEN_JAVA_HOME      Java 8 for the Tizen CLI (default: Tizen's bundled JDK)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+if [ -f .env ]; then set -a; . ./.env; set +a; fi
+
+CONFIG_URL="$(sed -nE 's#.*var APP_URL = "(https?://[^/"]*).*#\1#p' tv/index.html 2>/dev/null | head -1)"
+APP_URL="${BOBOTV_APP_URL:-$CONFIG_URL}"
+TV_IP="${TV_IP:-}"
+TV_PORT="${TV_PORT:-26101}"
+TV_NAME="${TV_NAME:-}"
+SIGN_PROFILE="${SIGN_PROFILE:-}"
+PKG_ID="$(sed -n 's/.*tizen:application id="\([^"]*\)".*/\1/p' config.xml | head -1)"
+TIZEN_HOME="${TIZEN_HOME:-$HOME/tizen-studio}"
+TIZEN="$TIZEN_HOME/tools/ide/bin/tizen"
+SDB="$TIZEN_HOME/tools/sdb"
+JAVA8_HOME="${TIZEN_JAVA_HOME:-$HOME/.package-manager/jdk/Contents/Home}"
+
+c_red() { printf '\033[31m%s\033[0m\n' "$*"; }
+c_grn() { printf '\033[32m%s\033[0m\n' "$*"; }
+die()   { c_red "✗ $*"; exit 1; }
+need()  { [ -n "${!1:-}" ] || die "set $1 (environment or .env)"; }
+
+# Tizen's package manager needs Java 8 (JAXB was removed in Java 11+).
+setup_tizen_env() {
+  [ -d "$JAVA8_HOME" ] || die "Java 8 not found at $JAVA8_HOME (set TIZEN_JAVA_HOME)"
+  export JAVA_HOME="$JAVA8_HOME"
+  export PATH="$JAVA_HOME/bin:$PATH"
+}
+
+cmd_help() {
+  cat <<'EOF'
+bobo — Bobo TV ops toolkit
+
+  bobo help                 Show this help
+  bobo serve [port]         Local static server (default 8080)
+  bobo test                 Unit tests (npm test)
+  bobo verify               node --check + Chromium-76 scan + unit tests
+  bobo secrets              Scan the tree for leaked keys and tokens
+  bobo deploy               verify, then ./deploy-web.sh
+  bobo build                Build the hosted-app .wgt (./build-wgt.sh)
+  bobo suggest              Rebuild config/suggested.json (needs YOUTUBE_API_KEY)
+  bobo doctor               Toolchain and connectivity check
+  bobo health               Live site and endpoint status codes
+  bobo crawl [channel_id]   Refresh cached videos (all followed channels, or one)
+
+  bobo tv status            sdb devices
+  bobo tv connect           Connect to the TV (retries once)
+  bobo tv launch            Start Bobo TV on the TV
+  bobo tv reinstall         Connect, sign, uninstall, install, launch
+
+  bobo family migrate       Move the old single household into a family (once)
+                            and print a 1-hour join code
+  bobo family summary       Show the migrated family: counts, limits, devices
+  bobo family raw           Show the stored family record (it must be ciphertext)
+EOF
+}
+
+cmd_serve() { exec python3 -m http.server "${1:-8080}"; }
+cmd_test()  { npm test; }
+
+cmd_verify() {
+  c_grn "→ node --check"
+  local f
+  for f in js/*.js scripts/*.mjs api/*.js api/*.cjs; do [ -e "$f" ] && node --check "$f"; done
+  c_grn "→ Chromium-76 syntax scan"
+  # Optional chaining and nullish coalescing are parse errors on Chromium 76.
+  if grep -rnE '\?\.|\?\?' js; then
+    die "optional chaining or nullish coalescing found above (breaks Chromium 76)"
+  fi
+  # CSS functions and properties that Chromium 76 does not support.
+  if grep -rnE 'clamp\(|[^a-z]min\(|[^a-z]max\(|[^-]inset:|aspect-ratio' css \
+       | grep -vE 'unsupported|Chromium|gotcha|Avoid|NO '; then
+    die "unsupported CSS found above (breaks Chromium 76)"
+  fi
+  c_grn "→ npm test"
+  npm test
+  c_grn "✓ verify passed"
+}
+
+cmd_secrets() {
+  # Google API keys, long hex/base64 tokens in quotes, and private keys.
+  local hit=0
+  if grep -rnIE 'AIzaSy[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY' \
+       --exclude-dir=node_modules --exclude-dir=dist-web --exclude-dir=.git . ; then
+    c_red "✗ key material found above"; hit=1
+  fi
+  if [ -f config/runtime.js ] && git ls-files --error-unmatch config/runtime.js >/dev/null 2>&1; then
+    c_red "✗ config/runtime.js is tracked by git"; hit=1
+  fi
+  [ "$hit" -eq 0 ] && c_grn "✓ no keys or tokens found" || exit 1
+}
+
+cmd_deploy()  { cmd_verify; ./deploy-web.sh; }
+cmd_build()   { ./build-wgt.sh; }
+cmd_suggest() { node scripts/resolve-suggested.mjs; }
+# Needs CRON_SECRET (the same value as in Vercel). One channel reuses a cache
+# under 24 hours old; ?all crawls every channel that a family follows.
+cmd_crawl() {
+  need CRON_SECRET
+  local target="all=1"
+  [ -n "${1:-}" ] && target="channel=$1"
+  curl -s -m 280 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/crawl?$target" \
+    | (python3 -m json.tool 2>/dev/null || cat)
+}
+
+cmd_doctor() {
+  echo "Toolchain:"
+  command -v node   >/dev/null && echo "  ✓ node $(node -v)" || c_red "  ✗ node missing"
+  command -v vercel >/dev/null && echo "  ✓ vercel CLI" || c_red "  ✗ vercel CLI missing"
+  [ -x "$SDB" ]   && echo "  ✓ sdb"   || c_red "  ✗ sdb not at $SDB"
+  [ -x "$TIZEN" ] && echo "  ✓ tizen" || c_red "  ✗ tizen not at $TIZEN"
+  [ -d "$JAVA8_HOME" ] && echo "  ✓ Java 8" || c_red "  ✗ Java 8 missing at $JAVA8_HOME"
+  echo "Connectivity:"
+  if [ -n "$TV_IP" ] && nc -z -w 3 "$TV_IP" "$TV_PORT" 2>/dev/null; then
+    echo "  ✓ TV reachable ($TV_IP:$TV_PORT)"
+  else c_red "  ✗ TV not reachable (set TV_IP; enable Developer Mode on the TV)"; fi
+  local code; code="$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/" || echo 000)"
+  [ "$code" = 200 ] && echo "  ✓ live site ($APP_URL) 200" || c_red "  ✗ live site $code"
+}
+
+cmd_health() {
+  local p
+  for p in "/" "/api/family" "/api/feed" "/config/suggested.json" "/config/runtime.js"; do
+    printf '  %-26s %s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL$p" || echo 000)"
+  done
+}
+
+# ---- TV ---------------------------------------------------------------------
+tv_connect() {
+  need TV_IP; setup_tizen_env
+  "$SDB" connect "$TV_IP:$TV_PORT" 2>&1 | tail -1 || true
+  sleep 2
+  "$SDB" connect "$TV_IP:$TV_PORT" 2>&1 | tail -1 || true   # the first handshake often fails
+}
+tv_status() { setup_tizen_env; "$SDB" devices; }
+tv_launch() { need TV_NAME; setup_tizen_env; "$TIZEN" run -p "$PKG_ID" -t "$TV_NAME" 2>&1 | tail -1; }
+tv_reinstall() {
+  need TV_NAME; need SIGN_PROFILE
+  echo "Reinstalling $PKG_ID on $TV_NAME. This clears the app's saved data on the TV."
+  tv_connect
+  ./build-wgt.sh
+  "$TIZEN" package -t wgt -s "$SIGN_PROFILE" -- BoboTV.wgt 2>&1 | tail -1
+  "$TIZEN" uninstall -p "$PKG_ID" -t "$TV_NAME" >/dev/null 2>&1 || true
+  "$TIZEN" install -n BoboTV.wgt -t "$TV_NAME" 2>&1 | tail -1
+  tv_launch
+}
+cmd_tv() {
+  case "${1:-}" in
+    status) tv_status ;; connect) tv_connect ;; launch) tv_launch ;; reinstall) tv_reinstall ;;
+    *) die "unknown: bobo tv ${1:-}  (status|connect|launch|reinstall)" ;;
+  esac
+}
+
+# ---- family data (admin) ----------------------------------------------------
+family_post() {
+  need BOBOTV_ADMIN_TOKEN
+  curl -sS -m 60 -X POST -H "x-bobotv-admin: $BOBOTV_ADMIN_TOKEN" "$APP_URL/api/family?action=$1" \
+    | (python3 -m json.tool 2>/dev/null || cat)
+}
+cmd_family() {
+  case "${1:-}" in
+    migrate) family_post migrate ;;
+    summary) family_post summary ;;
+    raw)     family_post raw ;;
+    *) die "unknown: bobo family ${1:-} (migrate|summary|raw)" ;;
+  esac
+}
+
+main() {
+  local cmd="${1:-help}"; shift || true
+  case "$cmd" in
+    help|-h|--help) cmd_help ;;
+    serve) cmd_serve "$@" ;; test) cmd_test ;; verify) cmd_verify ;; secrets) cmd_secrets ;;
+    deploy) cmd_deploy ;; build) cmd_build ;; suggest) cmd_suggest ;; doctor) cmd_doctor ;;
+    health) cmd_health ;; crawl) cmd_crawl "${1:-}" ;;
+    tv) cmd_tv "$@" ;; family) cmd_family "$@" ;;
+    *) c_red "unknown command: $cmd"; echo; cmd_help; exit 1 ;;
+  esac
+}
+main "$@"

@@ -1,0 +1,21 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 200" fill="none">
+  <defs>
+    <path id="star" d="M-21-45 Q-3-91 17-47 L26-27 53-24 Q85-20 61 4 L41 21 45 47 Q49 77 21 63 L0 51 -24 64 Q-51 77-46 46 L-41 21 -61 3 Q-84-21-52-25 L-28-28Z"/>
+  </defs>
+  <!-- A little star surfing the rings. -->
+  <g transform="translate(747 85) rotate(-12)">
+    <path d="M-98 48Q-67 76 61 58Q97 54 108 31Q117 70 22 77Q-80 89-98 48" fill="#7492f7"/>
+    <path d="M-98 47Q-74 65 10 60Q94 55 108 31Q104 61 17 69Q-76 78-98 47" fill="#b4ffef"/>
+    <use xlink:href="#star" y="6" fill="#fa873f"/>
+    <use xlink:href="#star" fill="#ffca3a"/>
+    <path d="M-21-45 Q-3-91 17-47 L26-27 53-24 Q85-20 61 4 L37 24 Q-7 64-42 19 L-61 3 Q-84-21-52-25 L-28-28Z" fill="#ffe36a"/>
+    <path d="M-12-44Q-6-57-2-56M-52-16l14-1" stroke="#fff9c8" stroke-linecap="round" stroke-width="6"/>
+    <g fill="#221b45">
+      <ellipse cx="-12" cy="-4" rx="5" ry="9"/>
+      <path d="M18-3q6-12 13 0" stroke="#221b45" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M-4 8Q7 11 18 7C18 28-2 29-4 8"/>
+    </g>
+    <path d="M0 19Q5 13 14 18Q8 26 0 19" fill="#ff7285"/>
+    <g fill="#ff9472"><ellipse cx="-22" cy="9" rx="8" ry="5"/><ellipse cx="35" cy="9" rx="8" ry="5"/></g>
+  </g>
+</svg>

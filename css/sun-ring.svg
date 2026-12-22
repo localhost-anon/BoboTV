@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -50 400 100">
+  <!-- Hide the far side of the ring behind the sun's 95-unit disc. -->
+  <defs>
+    <clipPath id="outside"><path clip-rule="evenodd" d="M-200-50H200V50H-200Z M-95 0a95 95 0 1 0 190 0a95 95 0 1 0-190 0"/></clipPath>
+  </defs>
+  <g fill="none" stroke-width="12">
+    <path d="M-190 0a190 36 0 0 1 380 0" clip-path="url(#outside)" stroke="#459bad"/>
+    <path d="M-190 0a190 36 0 0 0 380 0" stroke="#64e4d4"/>
+  </g>
+</svg>
