@@ -18,6 +18,7 @@ function memStore(initial) {
     async scard(s) { return set(s).size; },
     async smembers(s) { return Array.from(set(s)); },
     async incr(k) { const n = Number(map.get(k) || 0) + 1; map.set(k, String(n)); return n; },
+    async decr(k) { const n = Number(map.get(k) || 0) - 1; map.set(k, String(n)); return n; },
     async expire(k, s) { ttl.set(k, Number(s)); return 1; },
     async persist(k) { ttl.delete(k); return 1; }
   };

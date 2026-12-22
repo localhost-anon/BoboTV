@@ -83,7 +83,7 @@ async function crawlChannel(channelId, opts) {
   opts = opts || {};
   var fetchFn = opts.fetchFn || fetch;
   var key = opts.apiKey || process.env.YOUTUBE_API_KEY;
-  var plUrl = PLAYLIST + "?part=snippet&maxResults=50&playlistId=" + uploadsPlaylistId(channelId) + "&key=" + encodeURIComponent(key);
+  var plUrl = PLAYLIST + "?part=snippet&maxResults=50&playlistId=" + encodeURIComponent(uploadsPlaylistId(channelId)) + "&key=" + encodeURIComponent(key);
   var pl = await getJSON(fetchFn, plUrl);
   var items = pl.items || [];
   var channelName = items.length && items[0].snippet ? (items[0].snippet.channelTitle || "") : "";

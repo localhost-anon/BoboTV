@@ -321,3 +321,83 @@ test("the IP checks let requests through when the store fails on them", async ()
   env.store.incr = async function (k) { if (k.indexOf(":ip:") !== -1) throw new Error("kv down"); return incr.call(this, k); };
   for (let i = 1; i <= 5; i++) assert.equal((await createFrom(env, device("web", 200 + i), "203.0.113.7")).code, 200);
 });
+
+// ---- security review fixes (2026-12-22) ------------------------------------------
+test("a join with an enrolled device ID but another key is refused and the device stays in its family", async () => {
+  const env = setup();
+  const owner = device("tv", 1);
+  const victim = device("and", 2);
+  await startFamily(env, owner);
+  assert.equal((await addDevice(env, owner, victim)).code, 200);
+  const attacker = device("web", 3);
+  await startFamily(env, attacker);
+  const code = await call(env.family, signed(attacker, "POST", "/api/family?action=code"));
+  const forged = { deviceId: victim.deviceId, deviceKey: attacker.deviceKey };
+  const r = await call(env.family, plain("POST", "/api/family?action=join", Object.assign({ code: code.body.code }, forged)));
+  assert.equal(r.code, 409);
+  assert.equal(r.body.error, "device_taken");
+  const still = await call(env.family, signed(victim, "GET", "/api/family"));
+  assert.equal(still.code, 200);
+  assert.equal(still.body.devices.length, 2);
+  // The same device with its own key can still join again.
+  const code2 = await call(env.family, signed(attacker, "POST", "/api/family?action=code"));
+  assert.equal((await call(env.family, plain("POST", "/api/family?action=join", Object.assign({ code: code2.body.code }, victim)))).code, 200);
+});
+
+test("wrong join codes sent at the same moment cannot pass the per-IP limit; a good join gives its count back", async () => {
+  const env = setup();
+  const tries = [];
+  for (let i = 0; i < 25; i++) tries.push(joinFrom(env, String(100000 + i), device("web", 400 + i), "198.51.100.9"));
+  const codes = (await Promise.all(tries)).map((r) => r.code);
+  assert.equal(codes.filter((c) => c === 404).length, 10);
+  assert.equal(codes.filter((c) => c === 429).length, 15);
+
+  const env2 = setup();
+  const owner = device("tv", 1);
+  await startFamily(env2, owner);
+  const code = await call(env2.family, signed(owner, "POST", "/api/family?action=code"));
+  assert.equal((await joinFrom(env2, code.body.code, device("web", 9), "198.51.100.10")).code, 200);
+  const ipKeys = Array.from(env2.store.map.keys()).filter((k) => k.indexOf("joinfail:ip:") !== -1);
+  assert.deepEqual(ipKeys.map((k) => env2.store.map.get(k)), ["0"]);
+});
+
+test("a save that would show a 51st channel is refused with channel_limit; hidden channels do not count", async () => {
+  const env = setup();
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const fifty = [];
+  for (let i = 1; i <= 50; i++) fifty.push({ id: UC(i), name: "c" + i });
+  assert.equal((await call(env.family, signed(a, "POST", "/api/family?action=save", { added: fifty, hidden: [] }))).code, 200);
+  const r = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: fifty.concat([{ id: UC(51), name: "x" }]), hidden: [] }));
+  assert.equal(r.code, 409);
+  assert.equal(r.body.error, "channel_limit");
+  assert.equal(r.body.maxChannels, 50);
+  // Hide one, then a new one fits.
+  const ok = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: fifty.concat([{ id: UC(51), name: "x" }]), hidden: [UC(1)] }));
+  assert.equal(ok.code, 200);
+  // Hidden channels are not followed, so the daily crawl skips them.
+  const subs = await env.store.smembers("bobotv:subscribed");
+  assert.equal(subs.length, 50);
+  assert.equal(subs.indexOf(UC(1)), -1);
+});
+
+test("channel ids that are not YouTube UC ids are dropped from saved state and never crawled", async () => {
+  const env = setup();
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const bad = [{ id: "UCshort", name: "a" }, { id: UC(1) + "&part=x", name: "b" }, { id: "../../x", name: "c" }, { id: UC(2), name: "ok" }, { id: UC(2), name: "dup" }];
+  assert.equal((await call(env.family, signed(a, "POST", "/api/family?action=save", { added: bad, hidden: ["nope", UC(9)] }))).code, 200);
+  const state = (await call(env.family, signed(a, "GET", "/api/family"))).body;
+  assert.deepEqual(state.added.map((c) => c.id), [UC(2)]);
+  assert.deepEqual(state.hidden, [UC(9)]);
+  assert.deepEqual(await env.store.smembers("bobotv:subscribed"), [UC(2)]);
+  process.env.CRON_SECRET = "cron-secret";
+  // A bad id that is already in the set (old data) is skipped by the daily crawl.
+  await env.store.sadd("bobotv:subscribed", "bad&id");
+  const seen = [];
+  const crawl = env.crawl(async (id) => { seen.push(id); return { crawledAt: new Date(NOW).toISOString(), videos: [] }; });
+  const all = await call(crawl, plain("GET", "/api/crawl?all=1", undefined, { authorization: "Bearer " + process.env.CRON_SECRET }));
+  assert.equal(all.code, 200, JSON.stringify(all.body));
+  assert.deepEqual(seen, [UC(2)]);
+  assert.equal(all.body.crawled["bad&id"], "skipped");
+});

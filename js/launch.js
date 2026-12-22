@@ -3,6 +3,11 @@
 // saves the seed on the device and removes it from the address bar before any
 // other script (analytics included) can read the URL. The part after "#" is
 // never sent to the server. Chromium 76 safe: no modern syntax.
+//
+// A seed in a link is trusted only inside the real launchers (the TV web
+// runtime or an Android WebView), and it never replaces a seed this device
+// already has. Otherwise a crafted link could give a browser an identity that
+// someone else knows.
 (function (w) {
   function take(hash) {
     var out = { seed: "", kind: "" };
@@ -14,11 +19,24 @@
     }
     return out;
   }
+  function fromLauncher(kind, ua) {
+    ua = String(ua || "");
+    if (kind === "tv") return /Tizen/.test(ua);
+    if (kind === "and") return /; wv\)/.test(ua);
+    return false;
+  }
+  function accept(got, stored, ua) {
+    if (!got || !got.seed || !fromLauncher(got.kind, ua)) return false;
+    return !stored || stored === got.seed;
+  }
   w.BOBOTV_TAKE_LAUNCH = take;
+  w.BOBOTV_ACCEPT_LAUNCH = accept;
   var loc = w.location;
   if (!loc || !loc.hash) return;
   var got = take(loc.hash);
-  if (got.seed) {
+  var stored = null;
+  try { stored = w.localStorage.getItem("bobotv.seed"); } catch (e) { stored = null; }
+  if (accept(got, stored, w.navigator && w.navigator.userAgent)) {
     try {
       w.localStorage.setItem("bobotv.seed", got.seed);
       w.localStorage.setItem("bobotv.kind", got.kind || "web");
