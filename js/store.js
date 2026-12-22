@@ -54,6 +54,14 @@ export function loadBlockedVideos(storage) {
   return parseArray(storage.getItem(BLOCKED_VIDEOS_KEY));
 }
 
+// Matches the server limit (api/_state.cjs MAX_CHANNELS).
+export const MAX_CHANNELS = 50;
+export const CHANNEL_LIMIT_TEXT = "You can add up to " + MAX_CHANNELS + " channels. Remove one first.";
+
+export function atChannelLimit(baked, storage) {
+  return effectiveChannels(baked, storage).length >= MAX_CHANNELS;
+}
+
 export function addChannel(storage, channel) {
   if (!channel || !channel.id) return;
   unhide(storage, channel.id);

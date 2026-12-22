@@ -28,6 +28,7 @@ export function loadRemote(request, onFamily) {
   }).catch(function () { return null; });
 }
 
+export var SAVE_RETRY_MS = 800;
 export function saveRemote(state, request) {
   const body = {
     added: (state && state.added) || [],
@@ -35,8 +36,13 @@ export function saveRemote(state, request) {
     blockedVideos: (state && state.blockedVideos) || [],
     limits: (state && state.limits) || null
   };
-  return Promise.resolve().then(function () {
-    return request(FAMILY + "?action=save", { method: "POST", body: body });
+  function once() { return request(FAMILY + "?action=save", { method: "POST", body: body }); }
+  return Promise.resolve().then(once).then(function (res) {
+    // 409 can mean another save from this family is still running: try once more.
+    if (res && res.status === 409) {
+      return new Promise(function (r) { setTimeout(r, SAVE_RETRY_MS); }).then(once);
+    }
+    return res;
   }).then(function (res) { return !!(res && res.ok); }).catch(function () { return false; });
 }
 

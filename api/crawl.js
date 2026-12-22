@@ -45,6 +45,7 @@ function createHandler(deps) {
         const ids = await store.smembers("bobotv:subscribed");
         const out = {};
         for (let i = 0; i < ids.length; i++) {
+          if (!fam.CHANNEL_ID.test(ids[i])) { out[ids[i]] = "skipped"; continue; } // never send a bad id to YouTube
           try {
             const data = await crawl(ids[i]);
             await store.set("bobotv:videos:" + ids[i], JSON.stringify(data));

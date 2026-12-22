@@ -88,6 +88,7 @@ const store = {
     return Array.isArray(r) ? r : [];
   },
   incr: async function (key) { return Number(await kvCmd(["INCR", key])); },
+  decr: async function (key) { return Number(await kvCmd(["DECR", key])); },
   expire: function (key, seconds) { return kvCmd(["EXPIRE", key, seconds]); },
   persist: function (key) { return kvCmd(["PERSIST", key]); }
 };

@@ -18,6 +18,7 @@ var MESSAGES = {
   family_full: "This family already has 5 devices. Remove one in Parents → Devices first.",
   too_many_attempts: "Too many tries. Wait a few minutes and try again.",
   too_many_families: "Too many new families today. Try again tomorrow.",
+  device_taken: "This device can't join with that ID. Reinstall Bobo TV and try again.",
   offline: "Can't reach Bobo TV. Check the internet connection."
 };
 
