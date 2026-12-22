@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Grown-ups pick the channels. Kids pick what’s on.</strong><br>
-  A family video player for Samsung TVs, Android phones and tablets, iPhones, iPads and web browsers, built for the remote in a child’s hand.
+  A family video player for Samsung TVs, Android TVs, Android phones and tablets, iPhones, iPads and web browsers, built for the remote in a child’s hand.
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="https://github.com/localhost-anon/BoboTV/actions/workflows/ci.yml"><img src="https://github.com/localhost-anon/BoboTV/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/localhost-anon/BoboTV/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/localhost-anon/BoboTV/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
   <a href="https://github.com/localhost-anon/BoboTV/releases/latest"><img src="https://img.shields.io/github/downloads/localhost-anon/BoboTV/total?logo=android&label=APK%20downloads" alt="APK downloads"></a>
-  <a href="#samsung-tv"><img src="https://img.shields.io/badge/platform-Samsung%20TV%20%7C%20Android%20%7C%20iOS%20%7C%20Web-4F46E5" alt="Platforms: Samsung TV, Android, iOS, Web"></a>
+  <a href="#samsung-tv"><img src="https://img.shields.io/badge/platform-Samsung%20TV%20%7C%20Android%20TV%20%7C%20Android%20%7C%20iOS%20%7C%20Web-4F46E5" alt="Platforms: Samsung TV, Android TV, Android, iOS, Web"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
 </p>
 
@@ -27,6 +27,7 @@
   <a href="#screen-tour">Screen tour</a> ·
   <a href="#family-guide">Family guide</a> ·
   <a href="#samsung-tv">Samsung TV</a> ·
+  <a href="#android-tv">Android TV</a> ·
   <a href="#android">Android</a> ·
   <a href="#iphone-and-ipad">iPhone &amp; iPad</a> ·
   <a href="#self-hosting">Self-hosting</a> ·
@@ -62,7 +63,8 @@ whole channel with the arrow keys. YouTube search stays behind the Parents scree
 and Bobo TV chooses the next video from the approved feed.
 
 Bobo TV runs as a hosted web app with a
-small Samsung TV launcher. The repository also includes an [Android WebView wrapper](android/);
+small Samsung TV launcher. The repository also includes an [Android WebView wrapper](android/)
+for Android TVs, phones and tablets;
 get the signed APK from [Releases](https://github.com/localhost-anon/BoboTV/releases/latest).
 
 > **One deployment serves many families.** Each family is a group of up to
@@ -321,9 +323,34 @@ set to `tv`. A mismatch can cause a Tizen parsing error.
 
 </details>
 
+## Android TV
+
+The same APK installs on Android TV and Google TV (Android 8.0 or newer), for
+example a Chromecast with Google TV, a Sony or TCL TV, or an NVIDIA Shield. On a
+TV it shows a banner in the app row, uses the TV layout and works with the
+remote: arrow keys move the yellow ring, OK plays, hold OK for the quick menu,
+and Back goes back one level (press it twice at Home to exit).
+
+Bobo TV is not in the Play Store, so install the APK by hand:
+
+1. On the TV, install a file manager or the **Downloader** app from the Play
+   Store.
+2. In **Settings → Apps → Security & restrictions → Unknown sources** (the name
+   differs by TV), allow that app to install apps.
+3. Download `BoboTV-<version>.apk` from the
+   [latest release](https://github.com/localhost-anon/BoboTV/releases/latest)
+   and open it. Or, from a computer with Developer options and network
+   debugging on, run `adb connect <tv-ip>` and `adb install BoboTV-<version>.apk`.
+4. Open Bobo TV from the app row. Choose **Join a family** and type the code
+   with the remote, or **Start a new family**.
+
+An Android TV joins its family as its own device kind, **Android TV**, with its
+own clock, favorites and progress, like any other device.
+
 ## Android
 
-The Android app is for phones and tablets with Android 8.0 or newer. It opens
+The Android app is for phones and tablets with Android 8.0 or newer (for TVs,
+see [Android TV](#android-tv)). It opens
 the same app as the TV, with touch controls.
 
 1. On the phone or tablet, open the
