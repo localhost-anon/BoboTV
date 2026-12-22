@@ -60,6 +60,30 @@ records; the encryption protects the data if the database alone leaks.
 - The YouTube Data API is called only by the server, with the operator's key.
   Google sees the operator's requests, not the TV's.
 
+## Operations data (adoption, errors and abuse protection)
+
+The server keeps a small amount of data so the operator can see how many
+families use Bobo TV, fix errors and stop abuse. It never leaves the
+deployment's own database and is not shared with anyone.
+
+- **Daily totals:** new families and joined devices per device kind (TV,
+  Android, browser), how many devices were active, and how many API answers
+  each route gave per status code. These are counts only. They are kept for
+  400 days.
+- **Per-device activity:** for each device ID, the first and last time it was
+  seen, its request and error counts, and a short hash of the IP it last used
+  (never the IP itself). The record is deleted 30 days after the device's last
+  activity.
+- **App error reports:** when something fails in the app, the device sends the
+  error type, the screen, the platform and the app version. Never a video,
+  title, search, message or anything about what a child watched. At most 20 per
+  device per day.
+- **Abuse flags and blocking:** repeated failed signatures, wrong join codes or
+  over-limit requests are counted per device or per IP hash. The operator can
+  block a device ID. A blocked device sees "This device is blocked" and can ask
+  for a review with an optional short note (up to 300 characters, kept 30
+  days). The IP hash it last used cannot start or join a family for 7 days.
+
 ## Third parties during playback
 
 Videos play inside the official YouTube embedded player. While a video plays,
@@ -71,6 +95,8 @@ collection; it can only restrict which videos are reachable.
 
 - No ads from Bobo TV and no ad tracking.
 - No profiling, no recommendation engine, no behavioural data sent anywhere.
+  The operations data above are counts and error types, kept on the
+  deployment's own database.
 - No sale or sharing of data with anyone.
 - No readable server-side record of what a child watched: resume positions
   and favorites are stored only encrypted, per device, so a reinstall can

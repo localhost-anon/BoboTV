@@ -5,7 +5,8 @@
 #
 # Settings come from the environment (or a git-ignored .env file in this folder):
 #   BOBOTV_APP_URL       deployed app URL (default: APP_URL in tv/index.html)
-#   BOBOTV_ADMIN_TOKEN   admin token for `bobo family` (same value as the Vercel env var)
+#   BOBOTV_ADMIN_TOKEN   admin token for `bobo family`, `bobo stats` and blocking
+#                        (same value as the Vercel env var)
 #   CRON_SECRET          optional; lets `bobo crawl` refresh every channel at once
 #   TV_IP, TV_PORT       TV address for sdb (port default 26101)
 #   TV_NAME              Tizen device name (see `sdb devices`)
@@ -67,6 +68,15 @@ bobo — Bobo TV ops toolkit
                             and print a 1-hour join code
   bobo family summary       Show the migrated family: counts, limits, devices
   bobo family raw           Show the stored family record (it must be ciphertext)
+
+  bobo stats [days]         Adoption: families, devices, active devices per day (default 14)
+  bobo errors [days]        Failed API answers and app error reports (default 7)
+  bobo devices              Every device seen in the last 30 days
+  bobo device <id|prefix>   One device: activity, block, review request
+  bobo flagged [days]       Devices and IPs over an abuse threshold (hints only)
+  bobo reviews              Review requests from blocked devices
+  bobo block <id> [reason]  Block a device; its last IP cannot create or join for 7 days
+  bobo unblock <id>         Remove a block
 EOF
 }
 
@@ -172,6 +182,36 @@ family_post() {
   curl -sS -m 60 -X POST -H "x-bobotv-admin: $BOBOTV_ADMIN_TOKEN" "$APP_URL/api/family?action=$1" \
     | (python3 -m json.tool 2>/dev/null || cat)
 }
+# ---- operations (admin): adoption, errors, blocking ----------------------------
+admin_post() { # action [json-body]
+  need BOBOTV_ADMIN_TOKEN
+  local body="${2:-}"; [ -n "$body" ] || body='{}'
+  curl -sS -m 60 -X POST -H "x-bobotv-admin: $BOBOTV_ADMIN_TOKEN" -H "Content-Type: text/plain" \
+    --data-binary "$body" "$APP_URL/api/admin?action=$1"
+}
+json_str() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"; }
+# Accepts a full device ID or a unique prefix from `bobo devices`.
+resolve_device() {
+  local id="${1:-}"; [ -n "$id" ] || die "give a device ID (see bobo devices)"
+  if [[ "$id" =~ ^(tv|and|web)-[0-9a-f]{40}$ ]]; then echo "$id"; return; fi
+  local hits; hits="$(admin_post devices | python3 -c 'import json,sys; p=sys.argv[1]; print("\n".join(d["deviceId"] for d in json.load(sys.stdin)["devices"] if d["deviceId"].startswith(p.rstrip("…"))))' "$id")"
+  [ -n "$hits" ] || die "no device starts with $id"
+  [ "$(printf '%s\n' "$hits" | wc -l | tr -d ' ')" = "1" ] || die "more than one device starts with $id"
+  echo "$hits"
+}
+ops_print() { node "$ROOT/scripts/ops-print.mjs" "$1"; }
+cmd_stats()   { admin_post stats   "{\"days\":${1:-14}}" | ops_print stats; }
+cmd_errors()  { admin_post errors  "{\"days\":${1:-7}}"  | ops_print errors; }
+cmd_devices() { admin_post devices | ops_print devices; }
+cmd_flagged() { admin_post flagged "{\"days\":${1:-7}}"  | ops_print flagged; }
+cmd_reviews() { admin_post reviews | ops_print reviews; }
+cmd_device()  { local id; id="$(resolve_device "${1:-}")"; admin_post device "{\"deviceId\":\"$id\"}" | ops_print device; }
+cmd_block()   {
+  local id; id="$(resolve_device "${1:-}")"; shift || true
+  admin_post block "{\"deviceId\":\"$id\",\"reason\":$(json_str "${*:-}")}" | ops_print block
+}
+cmd_unblock() { local id; id="$(resolve_device "${1:-}")"; admin_post unblock "{\"deviceId\":\"$id\"}" | ops_print unblock; }
+
 cmd_family() {
   case "${1:-}" in
     migrate) family_post migrate ;;
@@ -189,6 +229,8 @@ main() {
     deploy) cmd_deploy ;; build) cmd_build ;; suggest) cmd_suggest ;; doctor) cmd_doctor ;;
     health) cmd_health ;; crawl) cmd_crawl "${1:-}" ;;
     tv) cmd_tv "$@" ;; family) cmd_family "$@" ;;
+    stats) cmd_stats "$@" ;; errors) cmd_errors "$@" ;; devices) cmd_devices ;; device) cmd_device "$@" ;;
+    flagged) cmd_flagged "$@" ;; reviews) cmd_reviews ;; block) cmd_block "$@" ;; unblock) cmd_unblock "$@" ;;
     *) c_red "unknown command: $cmd"; echo; cmd_help; exit 1 ;;
   esac
 }

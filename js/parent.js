@@ -177,7 +177,7 @@ function buildOverview(container, opts, nav) {
   const sgrid = el("div", "povw__safegrid");
   [
     ["No ads", "Nothing interrupts playback"],
-    ["No profiling", "Anonymous visit counts only"],
+    ["No profiling", "Anonymous counts and error types only"],
     ["Approved channels only", "You choose every creator"],
     ["History stays on this device", "Watch data never leaves the TV"]
   ].forEach(function (it) {

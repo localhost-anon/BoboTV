@@ -7,6 +7,7 @@ const kv = require("./_kv.cjs");
 const yt = require("./_youtube.cjs");
 const rl = require("./_ratelimit.cjs");
 const fam = require("./_family.cjs");
+const ops = require("./_ops.cjs");
 const c = require("./_crypto.cjs");
 
 const CACHE_TTL_S = 24 * 60 * 60;
@@ -20,7 +21,7 @@ function createHandler(deps) {
   const search = deps.search || yt.searchChannelsYT;
   const now = deps.now || function () { return Date.now(); };
   const authenticate = deps.authenticate || function (req) { return fam.authenticate(store, req, now()); };
-  return async function handler(req, res) {
+  return ops.withOps("search", async function handler(req, res) {
     if (req.method !== "GET") { res.status(405).json({ error: "method not allowed" }); return; }
     try {
       await authenticate(req);
@@ -41,7 +42,7 @@ function createHandler(deps) {
       if (e instanceof fam.HttpError) { res.status(e.status).json(Object.assign({ error: e.code }, e.extra || {})); return; }
       res.status(500).json({ error: "server_error" });
     }
-  };
+  }, { store: store, now: now });
 }
 
 module.exports = createHandler();

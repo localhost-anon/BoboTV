@@ -2,12 +2,13 @@
 // cache and grouped per channel. Hidden channels are left out.
 const kv = require("./_kv.cjs");
 const fam = require("./_family.cjs");
+const ops = require("./_ops.cjs");
 
 function createHandler(deps) {
   deps = deps || {};
   const store = deps.store || kv.store;
   const now = deps.now || function () { return Date.now(); };
-  return async function handler(req, res) {
+  return ops.withOps("feed", async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "GET") { res.status(405).json({ error: "method not allowed" }); return; }
     try {
@@ -38,7 +39,7 @@ function createHandler(deps) {
       if (e instanceof fam.HttpError) { res.status(e.status).json(Object.assign({ error: e.code }, e.extra || {})); return; }
       res.status(500).json({ error: "server_error" });
     }
-  };
+  }, { store: store, now: now });
 }
 
 module.exports = createHandler();

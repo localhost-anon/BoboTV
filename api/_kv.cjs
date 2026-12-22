@@ -90,7 +90,37 @@ const store = {
   incr: async function (key) { return Number(await kvCmd(["INCR", key])); },
   decr: async function (key) { return Number(await kvCmd(["DECR", key])); },
   expire: function (key, seconds) { return kvCmd(["EXPIRE", key, seconds]); },
-  persist: function (key) { return kvCmd(["PERSIST", key]); }
+  persist: function (key) { return kvCmd(["PERSIST", key]); },
+  sismember: async function (set, member) { return Number(await kvCmd(["SISMEMBER", set, member])) === 1; },
+  hgetall: async function (key) {
+    const r = await kvCmd(["HGETALL", key]);
+    const out = {};
+    if (Array.isArray(r)) for (let i = 0; i + 1 < r.length; i += 2) out[r[i]] = r[i + 1];
+    return out;
+  },
+  // Every key that matches a pattern (SCAN, so Redis never blocks).
+  keys: async function (pattern) {
+    const out = [];
+    let cursor = "0";
+    for (let i = 0; i < 200; i++) {
+      const r = await kvCmd(["SCAN", cursor, "MATCH", pattern, "COUNT", 1000]);
+      cursor = String(r[0]);
+      (r[1] || []).forEach(function (k) { out.push(k); });
+      if (cursor === "0") break;
+    }
+    return out;
+  },
+  // Several commands in one HTTP call. Resolves the results in order.
+  pipeline: async function (cmds) {
+    if (!cmds.length) return [];
+    const r = await fetch(base() + "/pipeline", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, auth()),
+      body: JSON.stringify(cmds.map(function (a) { return a.map(String); }))
+    });
+    if (!r.ok) throw new Error("kv pipeline " + r.status);
+    return (await r.json()).map(function (x) { return x && x.result; });
+  }
 };
 
 module.exports = { legacyKey, kvGet, kvGetRaw, kvSet, kvSAdd, kvSMembers, kvIncr, kvExpire, kvCmd, store };

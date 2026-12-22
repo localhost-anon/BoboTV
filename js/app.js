@@ -9,6 +9,8 @@ import { loadRemote, saveRemote, requestCrawl, checkFamily, createFamily, joinFa
 import { getIdentity, createSigner, enrollmentBody, defaultDeviceName } from "./identity.js";
 import { pullDeviceData, pushDeviceData, PUSH_EVERY_MS } from "./devicesync.js";
 import { runSetup } from "./setup.js";
+import { isBlockedReply, showBlocked } from "./blocked.js";
+import { createReporter, platformOf, APP_VERSION } from "./report.js";
 import { showLoading, hideLoading, showFeedLoader } from "./loading.js";
 import { createAppendFeed } from "./appendfeed.js";
 import { isLetterboxed } from "./feed.js";
@@ -424,6 +426,7 @@ function startVideo(video, source, offset) {
       if (ended) recordProgress(window.localStorage, ended, ended.durationSeconds || 0, Date.now(), { finished: true });
     },
     onError: function (id, snapshot) {
+      reportError("player_error", "player");
       closeStillWatching();
       const retryVideo = videos.get(id) || video;
       const retryOffset = snapshot && snapshot.videoId === retryVideo.id ? snapshot.positionSeconds :
@@ -973,6 +976,7 @@ function isPlayPauseKey(e) {
 }
 
 function handleKeydown(e) {
+  if (blockedShown) return; // the blocked screen (js/blocked.js) owns the keys
   const surface = activeSurface();
   const back = e.key === "Backspace" || e.key === "Escape" ||
     e.key === "XF86Back" || e.keyCode === 10009;
@@ -1156,7 +1160,61 @@ function apiRequest(url, options) {
   const controller = new AbortController();
   const timer = setTimeout(function () { controller.abort(); }, 12000);
   return signedFetch(url, Object.assign({}, options, { signal: controller.signal }))
+    .then(function (res) {
+      if (res && res.status === 403) {
+        res.clone().json().then(function (b) { if (isBlockedReply(403, b)) enterBlocked(b.review); }, function () {});
+      }
+      return res;
+    })
     .finally(function () { clearTimeout(timer); });
+}
+
+// ---- blocked device -------------------------------------------------------------
+// The admin can block a device (see api/admin.js). Then every call answers 403
+// "blocked": show the blocked screen once and stop everything else.
+let blockedShown = false;
+function enterBlocked(review) {
+  if (blockedShown) return;
+  blockedShown = true;
+  hideSplash();
+  if (isPlayerOpen()) stopPlayer();
+  const setupEl = document.getElementById("setup");
+  if (setupEl) setupEl.classList.add("hidden");
+  showBlocked({ root: document.getElementById("blocked"), review: review, sendReview: sendReview });
+}
+
+// Signed when the server knows this device; a device that was never enrolled
+// (blocked by the network it uses) sends its ID instead.
+function sendReview(message) {
+  function result(res) {
+    return res.json().then(function (b) { return { ok: !!res.ok, status: res.status, body: b }; }, function () {
+      return { ok: !!res.ok, status: res.status, body: null };
+    });
+  }
+  return apiRequest("/api/report?action=review", { method: "POST", body: { message: message } }).then(function (res) {
+    if (res.status !== 401) return result(res);
+    return fetch("/api/report?action=review", {
+      method: "POST", headers: { "Content-Type": "text/plain" }, cache: "no-store",
+      body: JSON.stringify({ deviceId: identity.deviceId, message: message })
+    }).then(result);
+  }).catch(function () { return { ok: false, status: 0, body: null }; });
+}
+
+// App error reports: error type only (js/report.js).
+let reportError = function () { return false; };
+function startErrorReports() {
+  reportError = createReporter({
+    send: function (body) { return apiRequest("/api/report", { method: "POST", body: body }); },
+    platform: platformOf(identity && identity.kind),
+    version: APP_VERSION
+  });
+  window.addEventListener("error", function () { reportError("js_error", currentScreen()); });
+  window.addEventListener("unhandledrejection", function () { reportError("js_rejection", currentScreen()); });
+}
+function currentScreen() {
+  if (isPlayerOpen()) return "player";
+  if (isParentOpen()) return "parents";
+  return "home";
 }
 
 // Keeps the family's device list for Parents → Devices.
@@ -1187,6 +1245,7 @@ async function ensureFamily() {
   signedFetch = createSigner(identity, { win: window });
   const check = await checkFamily(apiRequest);
   if (check.ok) { rememberFamily(check.body); return; }
+  if (isBlockedReply(check.status, check.body)) { enterBlocked(check.body.review); return new Promise(function () {}); }
   let enrolled = false;
   try { enrolled = window.localStorage.getItem(ENROLLED_KEY) === "1"; } catch (e) { enrolled = false; }
   if (check.status !== 401 && enrolled) return; // offline: use the cache
@@ -1199,10 +1258,16 @@ async function ensureFamily() {
     join: function (code) {
       return joinFamily(enrollmentBody(identity, { code: code, name: name })).then(function (r) {
         if (r.ok) forgetFamilyCache();
+        if (isBlockedReply(r.status, r.body)) enterBlocked(r.body.review);
         return r;
       });
     },
-    create: function () { return createFamily(enrollmentBody(identity, { name: name })); }
+    create: function () {
+      return createFamily(enrollmentBody(identity, { name: name })).then(function (r) {
+        if (isBlockedReply(r.status, r.body)) enterBlocked(r.body.review);
+        return r;
+      });
+    }
   });
   rememberFamily(state);
 }
@@ -1335,6 +1400,8 @@ async function loadAndRenderFeed() {
     if (request !== feedRequest) return;
     console.error(err);
     feedEl.innerHTML = "";
+    if (blockedShown) return;
+    if (typeof navigator !== "undefined" && navigator.onLine !== false) reportError("feed_failed", "home");
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       showState({ icon: "wifi", title: "You're offline", hint: "We can't reach the videos right now.", actionLabel: "Try again", onAction: loadAndRenderFeed });
     } else {
@@ -1372,6 +1439,7 @@ async function start() {
   // Join or start a family first (shows the setup screen on a new device),
   // then bring back this device's favorites, progress and today's minutes.
   await ensureFamily();
+  startErrorReports();
   await startDeviceSync();
   usage = resetIfNewDay(loadUsage(), new Date());
   saveUsage();
