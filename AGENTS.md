@@ -43,6 +43,35 @@ error on screen. Check every UI change against this list:
   from a CDN. Fonts are self-hosted in `fonts/`.
 - Near-white fills disappear on TV panels. Give cards a border and a shadow.
 
+## Kid safety checks
+README "Kid safety checks" has the user view. Keep these rules:
+- Channel check: `api/_kid.cjs kidVerdicts`, using `checkChannelsKid` in
+  `api/_youtube.cjs`. A channel passes if YouTube marks it `madeForKids`, or
+  marks at least 80% of its 50 latest videos `madeForKids`. Results are
+  cached in `bobotv:kid:<id>` for 7 days. Calls go in batches of 50. Never
+  cache an id the check did not answer.
+- Search (`api/search.js`) uses `safeSearch=strict`, drops channels that fail
+  the check, and returns `{channels, hidden}`. The cache key is
+  `bobotv:search2:`. `GET /api/search?channel=<UC id>` checks one channel.
+- Family save (`api/_family.cjs`) checks new channels before it takes the lock:
+  at most 50 new channels per save, 100 checks per family per day and 1000 per
+  day for everyone. Check the lock token again before the write.
+- The checks fail closed. If YouTube cannot answer, return 503
+  (`kid_check_unavailable`) and do not save. A failing channel returns 400
+  `not_for_kids`.
+- Channels added before the check stay. The feed returns them in `notForKids`,
+  and Parents shows "Not marked for kids".
+- Word filter: `api/_keywords.cjs` (server) and `js/keywords.js` (client) are
+  copies of each other. Change both together. Matching is whole words, plus
+  plural endings. The server matches title, description and tags (`text`,
+  stored by the crawl). The client matches titles only. The family list is
+  `keywords` in the family record. The default is the starter list.
+- The crawl drops age-restricted videos (`ytRating: ytAgeRestricted`).
+- New crawl fields (`madeForKids`, `text`, channel `kid`) appear only after a
+  re-crawl (`./bobo crawl`, which needs `CRON_SECRET`, or the daily cron).
+- Captions are not possible: the YouTube Data API does not return captions
+  for other people's videos.
+
 ## Secrets and safety
 - Never commit `config/runtime.js`, `.env`, `.vercel/`, `dist-web/`, API
   keys or signing files. `./bobo secrets` scans the tree.
