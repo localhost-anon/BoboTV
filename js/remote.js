@@ -7,12 +7,14 @@ const FAMILY = "/api/family";
 function json(res) { return res.json().catch(function () { return null; }); }
 
 function stateOf(j) {
-  return {
+  const state = {
     added: j.added || [],
     hidden: j.hidden || [],
     blockedVideos: j.blockedVideos || [],
     limits: j.limits || null
   };
+  if (Array.isArray(j.keywords)) state.keywords = j.keywords;
+  return state;
 }
 
 // The family's shared settings. `onFamily` (optional) receives the whole reply,
@@ -36,6 +38,8 @@ export function saveRemote(state, request) {
     blockedVideos: (state && state.blockedVideos) || [],
     limits: (state && state.limits) || null
   };
+  // Send keywords only when this device has a list; else the server keeps its own.
+  if (state && Array.isArray(state.keywords)) body.keywords = state.keywords;
   function once() { return request(FAMILY + "?action=save", { method: "POST", body: body }); }
   return Promise.resolve().then(once).then(function (res) {
     // 409 can mean another save from this family is still running: try once more.

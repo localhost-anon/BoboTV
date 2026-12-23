@@ -1,9 +1,11 @@
 // js/parent.js
-import { effectiveChannels, addChannel, hideChannel, unhide, loadConfig, saveConfig, readState, loadBlockedVideos, unblockVideo, atChannelLimit, CHANNEL_LIMIT_TEXT } from "./store.js";
+import { effectiveChannels, addChannel, hideChannel, unhide, loadConfig, saveConfig, readState, loadBlockedVideos, unblockVideo, atChannelLimit, CHANNEL_LIMIT_TEXT,
+  loadNotForKids, loadKeywords, saveKeywords } from "./store.js";
+import { DEFAULT_KEYWORDS, cleanKeywords, MAX_KEYWORDS } from "./keywords.js";
 import { defaultConfig, overrideRemaining } from "./limits.js";
 import { arrowDirection, nextByDirection } from "./spatial.js";
 import { filterSuggestions } from "./suggest.js";
-import { searchErrorMessage } from "./search.js";
+import { searchErrorMessage, hiddenMessage, NOT_FOR_KIDS_MESSAGE } from "./search.js";
 import { showLoading, hideLoading } from "./loading.js";
 import { buildMathGate } from "./mathgate.js";
 import { buildMinutesStepper, clampMinutes } from "./minutespicker.js";
@@ -590,6 +592,82 @@ function showManager(container, opts) {
 
   settings.appendChild(limits);
 
+  // --- Blocked words (family keyword filter, 2026-12-23) ---
+  // A video whose title, description or tags hold one of these words is
+  // hidden on every device in the family. Each word is a button: press it to
+  // remove it. Changes save at once, like channels.
+  const words = el("div", "pcard pwords");
+  words.appendChild(el("h3", "parent__subtitle", "Blocked words"));
+  words.appendChild(el("p", "pcard__sub",
+    "Hide videos with these words in the title, description or tags. Plurals count too: \"ghost\" also hides \"ghosts\"."));
+  const chipsBox = el("div", "pwords__chips");
+  const addRow = el("div", "pwords__add");
+  const wordInput = el("input", "parent__input pwords__input");
+  wordInput.setAttribute("type", "text");
+  wordInput.setAttribute("maxlength", "40");
+  wordInput.setAttribute("placeholder", "Add a word, e.g. dragon");
+  wordInput.setAttribute("aria-label", "Add a blocked word");
+  const addWordBtn = el("button", "bt-cta pwords__addbtn", "Add word");
+  addRow.appendChild(wordInput);
+  addRow.appendChild(addWordBtn);
+  const wordsStatus = el("p", "parent__status pwords__status", "");
+  wordsStatus.setAttribute("role", "status");
+  const resetWords = el("button", "parent__btn parent__btn--sm pwords__reset", "Use starter words");
+  function currentWords() { return loadKeywords(opts.storage) || DEFAULT_KEYWORDS.slice(); }
+  function saveWords(list, message) {
+    saveKeywords(opts.storage, cleanKeywords(list) || []);
+    if (opts.persist) opts.persist();
+    if (opts.onChannelsChanged) opts.onChannelsChanged();
+    renderWords();
+    wordsStatus.textContent = message;
+  }
+  function renderWords() {
+    const focusedWord = document.activeElement && document.activeElement.getAttribute
+      ? document.activeElement.getAttribute("data-word") : null;
+    chipsBox.innerHTML = "";
+    const list = currentWords();
+    if (!list.length) chipsBox.appendChild(el("p", "parent__status", "No blocked words. Every video from your channels shows."));
+    list.forEach(function (w, i) {
+      const chip = el("button", "pwords__chip");
+      chip.setAttribute("data-word", w);
+      chip.setAttribute("aria-label", "Remove " + w);
+      chip.appendChild(el("span", "pwords__word", w));
+      chip.appendChild(el("span", "pwords__x", "×"));
+      chip.addEventListener("click", function () {
+        const next = currentWords().filter(function (x) { return x !== w; });
+        saveWords(next, "Removed \"" + w + "\".");
+        // Keep remote focus in the chip list after the list redraws.
+        const chips = chipsBox.querySelectorAll(".pwords__chip");
+        (chips[Math.min(i, chips.length - 1)] || wordInput).focus();
+      });
+      chipsBox.appendChild(chip);
+    });
+    if (focusedWord) {
+      const again = chipsBox.querySelector('[data-word="' + focusedWord.replace(/"/g, "") + '"]');
+      if (again) again.focus();
+    }
+  }
+  function addWord() {
+    const w = (cleanKeywords([wordInput.value]) || [])[0];
+    if (!w) { wordsStatus.textContent = "Type a word first."; return; }
+    const list = currentWords();
+    if (list.indexOf(w) !== -1) { wordsStatus.textContent = "\"" + w + "\" is already blocked."; return; }
+    if (list.length >= MAX_KEYWORDS) { wordsStatus.textContent = "You can block up to " + MAX_KEYWORDS + " words."; return; }
+    wordInput.value = "";
+    saveWords(list.concat([w]), "Blocked \"" + w + "\". Matching videos hide after you close Parents.");
+  }
+  addWordBtn.addEventListener("click", addWord);
+  wordInput.addEventListener("keydown", function (e) { if (e.key === "Enter") addWord(); });
+  resetWords.addEventListener("click", function () { saveWords(DEFAULT_KEYWORDS.slice(), "Starter words restored."); });
+  // The add row sits above the chips so the remote reaches the text box with
+  // Up from the first chip row (spatial nav scores by centre distance).
+  words.appendChild(addRow);
+  words.appendChild(chipsBox);
+  words.appendChild(resetWords);
+  words.appendChild(wordsStatus);
+  renderWords();
+  settings.appendChild(words);
+
   const status = el("p", "parent__status", "");
   const results = el("div", "parent__results");
 
@@ -780,6 +858,8 @@ function showManager(container, opts) {
     const restore = retainListFocus(current, search);
     current.innerHTML = "";
     const list = effectiveChannels(opts.baked, opts.storage);
+    const notForKids = {};
+    loadNotForKids(opts.storage).forEach(function (id) { notForKids[id] = true; });
     // Header: "Current Channels" + an "N Active" badge.
     const head = el("div", "chcol__head");
     head.appendChild(el("h3", "parent__subtitle", "Current Channels"));
@@ -804,7 +884,14 @@ function showManager(container, opts) {
       card.appendChild(av);
       const tx = el("div", "chcard__tx");
       tx.appendChild(el("div", "chcard__name", c.name || c.id));
-      tx.appendChild(el("div", "chcard__meta", "Approved channel"));
+      // Kid check (2026-12-23): a channel followed before the check that does
+      // not pass keeps playing; the parent decides whether to remove it.
+      if (notForKids[c.id]) {
+        card.classList.add("chcard--warn");
+        tx.appendChild(el("div", "chcard__meta chcard__warn", "Not marked for kids"));
+      } else {
+        tx.appendChild(el("div", "chcard__meta", "Approved channel"));
+      }
       card.appendChild(tx);
       const rm = el("button", "chremove", "Remove");
       rm.appendChild(el("span", "chremove-suffix", " Channel"));
@@ -845,13 +932,23 @@ function showManager(container, opts) {
       var have = effectiveChannels(opts.baked, opts.storage).map(function (c) { return c.id; });
       if (have.indexOf(id) !== -1) { note.textContent = "That channel is already added."; return; }
       if (atChannelLimit(opts.baked, opts.storage)) { note.textContent = CHANNEL_LIMIT_TEXT; return; }
-      addChannel(opts.storage, { id: id, name: id });
-      if (opts.requestCrawl) opts.requestCrawl(id);
-      if (opts.persist) opts.persist();
-      if (opts.onChannelsChanged) opts.onChannelsChanged();
-      input.value = "";
-      note.textContent = "Added — videos will appear after the next refresh.";
-      refreshCurrent();
+      if (btn.disabled) return;
+      btn.disabled = true;
+      note.textContent = "Checking the channel…";
+      kidCheck(id).then(function (v) {
+        btn.disabled = false;
+        if (!v.ok) { note.textContent = NOT_FOR_KIDS_MESSAGE; return; }
+        addChannel(opts.storage, { id: id, name: id });
+        if (opts.requestCrawl) opts.requestCrawl(id);
+        if (opts.persist) opts.persist();
+        if (opts.onChannelsChanged) opts.onChannelsChanged();
+        input.value = "";
+        note.textContent = "Added — videos will appear after the next refresh.";
+        refreshCurrent();
+      }, function (err) {
+        btn.disabled = false;
+        note.textContent = searchErrorMessage(err);
+      });
     });
     card.appendChild(btn);
     card.appendChild(note);
@@ -864,6 +961,11 @@ function showManager(container, opts) {
     card.appendChild(el("div", "chsafe__title", "Smart Safety"));
     card.appendChild(el("p", "chsafe__body", "Bobo TV only ever plays channels you approve here. There is no search, no recommendations, and no way for your child to wander off your list."));
     return card;
+  }
+
+  // Kid check before an add (js/search.js checkChannelKid via app.js).
+  function kidCheck(id) {
+    return opts.kidCheck ? Promise.resolve(opts.kidCheck(id)) : Promise.resolve({ ok: true });
   }
 
   function effectiveIds() {
@@ -887,6 +989,19 @@ function showManager(container, opts) {
       if (tile.classList.contains("parent__tile--busy")) return;
       if (atChannelLimit(opts.baked, opts.storage)) { status.textContent = CHANNEL_LIMIT_TEXT; return; }
       tile.classList.add("parent__tile--busy");      // CSS shows a spinner + dims
+      // Search results already passed the kid check on the server; suggested
+      // tiles have not, so check them first (a cached verdict costs nothing).
+      const checked = ch.kidChecked ? Promise.resolve({ ok: true }) : kidCheck(ch.id);
+      checked.then(function (v) {
+        if (v.ok) { addNow(); return; }
+        tile.classList.remove("parent__tile--busy");
+        status.textContent = NOT_FOR_KIDS_MESSAGE;
+      }, function (err) {
+        tile.classList.remove("parent__tile--busy");
+        status.textContent = searchErrorMessage(err);
+      });
+    });
+    function addNow() {
       addChannel(opts.storage, { id: ch.id, name: ch.name });
       // Fire-and-forget: crawl this channel's videos into the cache in the
       // background so the add stays instant (videos appear on the next refresh).
@@ -901,7 +1016,7 @@ function showManager(container, opts) {
       // persist() saves the list (fast now — no inline crawl); brief busy state.
       if (opts.persist) { Promise.resolve(opts.persist()).then(done, done); }
       else { done(); }
-    });
+    }
     return tile;
   }
 
@@ -935,10 +1050,13 @@ function showManager(container, opts) {
     status.textContent = "Searching…";
     results.innerHTML = "";
     showLoading(results);
-    opts.searchFn(q).then(function (channels) {
+    let hiddenN = 0;
+    opts.searchFn(q, function (n) { hiddenN = n; }).then(function (channels) {
       if (version !== searchVersion || !results.isConnected) return;
       hideLoading(results);
-      status.textContent = channels.length ? "" : "No channels found.";
+      const note = hiddenMessage(hiddenN);
+      status.textContent = channels.length ? note : (note ? "No channels for kids found. " + note : "No channels found.");
+      channels.forEach(function (ch) { ch.kidChecked = true; });
       const grid = el("div", "parent__grid");
       channels.forEach(function (ch) {
         grid.appendChild(addTile(ch, function (tile) {

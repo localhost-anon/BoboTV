@@ -14,6 +14,14 @@ export async function fetchFeed(opts) {
     if (opts && typeof opts.onLanguageBlocked === "function") {
       opts.onLanguageBlocked((json && Array.isArray(json.languageBlocked)) ? json.languageBlocked : []);
     }
+    // Ids the family's keywords hide, and followed channels that fail the kid
+    // check (see api/feed.js).
+    if (opts && typeof opts.onLists === "function") {
+      opts.onLists({
+        keywordBlocked: (json && Array.isArray(json.keywordBlocked)) ? json.keywordBlocked : [],
+        notForKids: (json && Array.isArray(json.notForKids)) ? json.notForKids : []
+      });
+    }
     // Return an array of per-channel video arrays (the shape buildFeed expects).
     // Carry pool-level channel metadata onto each video for downstream UI/state.
     return pools.map(function (p) {

@@ -25,6 +25,8 @@ function merge(base, local, remote) {
     result[key] = mergeList(base[key], local[key], remote[key]);
   });
   result.limits = same(base.limits, local.limits) ? remote.limits || local.limits : local.limits;
+  const keywords = same(base.keywords, local.keywords) ? remote.keywords || local.keywords : local.keywords;
+  if (keywords) result.keywords = keywords;
   return result;
 }
 

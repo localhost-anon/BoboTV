@@ -64,7 +64,7 @@ test("crawlChannel calls the uploads playlist (UC->UU) then videos.list, returns
   assert.ok(urls[0].indexOf("UUabc") !== -1, "uploads playlist UC->UU");
   assert.ok(urls.some(function (u) { return u.indexOf("contentDetails") !== -1; }), "videos.list requests contentDetails");
   assert.equal(out.channelName, "Chan");
-  assert.deepEqual(out.videos, [{ id: "v1", title: "T", thumbnail: "th", viewCount: 10, likeCount: 2, publishedAt: "2026-01-01T00:00:00Z", durationSeconds: 75 }]);
+  assert.deepEqual(out.videos, [{ id: "v1", title: "T", thumbnail: "th", viewCount: 10, likeCount: 2, publishedAt: "2026-01-01T00:00:00Z", durationSeconds: 75, madeForKids: false, text: "" }]);
 });
 
 test("searchChannelsYT builds the search URL and maps results", async () => {
@@ -75,6 +75,7 @@ test("searchChannelsYT builds the search URL and maps results", async () => {
   const out = await yt.searchChannelsYT("bluey", { fetchFn, apiKey: "k" });
   assert.ok(url.indexOf("type=channel") !== -1);
   assert.ok(url.indexOf("q=bluey") !== -1);
+  assert.ok(url.indexOf("safeSearch=strict") !== -1, "search runs in strict safe mode");
   assert.deepEqual(out, [{ id: "UCx", name: "Z", thumbnail: "u" }]);
 });
 
@@ -156,4 +157,52 @@ test("crawlChannel drops a video that videos.list did not return (not checked)",
   ]) });
   assert.deepEqual(out.videos.map(function (v) { return v.id; }), ["v1"]);
   assert.deepEqual(out.languageBlocked, ["v2", "v3"]);
+});
+
+test("kidVerdict passes a made-for-kids channel or one with 80% kids videos", () => {
+  assert.equal(yt.kidVerdict(true, []).ok, true);
+  const eight = [true, true, true, true, true, true, true, true, false, false];
+  assert.equal(yt.kidVerdict(false, eight).ok, true, "8 of 10 passes");
+  const seven = [true, true, true, true, true, true, true, false, false, false];
+  const v = yt.kidVerdict(false, seven);
+  assert.equal(v.ok, false, "7 of 10 fails");
+  assert.equal(v.share, 0.7);
+  assert.equal(yt.kidVerdict(false, []).ok, false, "a channel with no videos fails");
+});
+
+test("crawlChannel drops age-restricted videos and keeps kid flags and match text", async () => {
+  const fetchFn = async (url) => {
+    if (url.indexOf("/videos") !== -1) {
+      return { ok: true, json: async () => ({ items: [
+        { id: "a", snippet: { title: "Ghost Song", description: "Spooky fun", tags: ["Halloween"] }, status: { madeForKids: true }, contentDetails: { duration: "PT1M" } },
+        { id: "b", snippet: { title: "Grown-up clip" }, status: { madeForKids: false }, contentDetails: { duration: "PT1M", contentRating: { ytRating: "ytAgeRestricted" } } }
+      ] }) };
+    }
+    if (url.indexOf("/channels") !== -1) return { ok: true, json: async () => ({ items: [{ id: "UCabc", status: { madeForKids: true } }] }) };
+    return { ok: true, json: async () => ({ items: [
+      { snippet: { title: "Ghost Song", resourceId: { videoId: "a" }, channelTitle: "C" } },
+      { snippet: { title: "Grown-up clip", resourceId: { videoId: "b" }, channelTitle: "C" } }
+    ] }) };
+  };
+  const out = await yt.crawlChannel("UCabc", { fetchFn, apiKey: "k" });
+  assert.deepEqual(out.videos.map((v) => v.id), ["a"], "the age-restricted video is removed");
+  assert.deepEqual(out.languageBlocked, ["b"]);
+  assert.equal(out.videos[0].madeForKids, true);
+  assert.equal(out.videos[0].text, "ghost song spooky fun halloween");
+  assert.equal(out.kid.ok, true);
+});
+
+test("checkChannelsKid checks the channel flag first, then the video share", async () => {
+  const calls = [];
+  const fetchFn = async (url) => {
+    calls.push(url);
+    if (url.indexOf("/channels") !== -1) return { ok: true, json: async () => ({ items: [{ id: "UCkids", status: { madeForKids: true } }, { id: "UCmix", status: { madeForKids: false } }] }) };
+    if (url.indexOf("/playlistItems") !== -1) return { ok: true, json: async () => ({ items: [1, 2, 3, 4, 5].map((n) => ({ snippet: { resourceId: { videoId: "v" + n } } })) }) };
+    return { ok: true, json: async () => ({ items: [true, true, false, false, true].map((m, n) => ({ id: "v" + n, status: { madeForKids: m } })) }) };
+  };
+  const out = await yt.checkChannelsKid(["UCkids", "UCmix"], { fetchFn, apiKey: "k" });
+  assert.equal(out.UCkids.ok, true);
+  assert.equal(out.UCmix.ok, false);
+  assert.equal(out.UCmix.share, 0.6);
+  assert.equal(calls.filter((u) => u.indexOf("/playlistItems") !== -1).length, 1, "the made-for-kids channel needs no video check");
 });

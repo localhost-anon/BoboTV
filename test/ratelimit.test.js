@@ -104,11 +104,11 @@ test("/api/search answers 429 + Retry-After when the limiter refuses", async () 
 
 test("/api/search proxies normally when allowed, and skips the limiter on an empty query", async () => {
   let checks = 0;
-  const h = search.createHandler({ authenticate: async () => ({}), store: memStore(), checkLimit: async () => { checks++; return { allowed: true }; }, search: async (q) => [{ id: "UC1", name: q }] });
+  const h = search.createHandler({ kidCheck: async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }])), authenticate: async () => ({}), store: memStore(), checkLimit: async () => { checks++; return { allowed: true }; }, search: async (q) => [{ id: "UC1", name: q }] });
   const ok = fakeRes();
   await h(req("1.2.3.4"), ok);
   assert.equal(ok.code, 200);
-  assert.deepEqual(ok.body, { channels: [{ id: "UC1", name: "bluey" }] });
+  assert.deepEqual(ok.body, { channels: [{ id: "UC1", name: "bluey" }], hidden: 0 });
   assert.equal(checks, 1);
   const empty = fakeRes();
   await h({ method: "GET", headers: {}, query: { q: "   " } }, empty);
@@ -121,7 +121,7 @@ test("/api/search serves a repeated query from the shared 24 h cache with no You
   let searched = 0;
   let checks = 0;
   const store = memStore();
-  const h = search.createHandler({ authenticate: async () => ({}), store, checkLimit: async () => { checks++; return { allowed: true }; }, search: async (q) => { searched++; return [{ id: "UC1", name: q }]; } });
+  const h = search.createHandler({ kidCheck: async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }])), authenticate: async () => ({}), store, checkLimit: async () => { checks++; return { allowed: true }; }, search: async (q) => { searched++; return [{ id: "UC1", name: q }]; } });
   const a = fakeRes();
   await h({ method: "GET", headers: {}, query: { q: "Bluey" } }, a);
   const b = fakeRes();
@@ -129,7 +129,7 @@ test("/api/search serves a repeated query from the shared 24 h cache with no You
   assert.equal(searched, 1);
   assert.equal(checks, 1, "a cache hit uses no rate-limit slot");
   assert.deepEqual(b.body.channels, [{ id: "UC1", name: "Bluey" }]);
-  assert.equal([...store.ttl.values()][0], 86400);
+  assert.equal(store.ttl.get([...store.ttl.keys()].find((k) => k.startsWith("bobotv:search2:"))), 86400);
 });
 
 test("/api/search refuses an unsigned request", async () => {
@@ -137,4 +137,45 @@ test("/api/search refuses an unsigned request", async () => {
   const res = fakeRes();
   await h({ method: "GET", headers: {}, query: { q: "x" } }, res);
   assert.equal(res.code, 401);
+});
+
+test("/api/search shows only channels that pass the kid check and counts the rest", async () => {
+  const store = memStore();
+  const h = search.createHandler({
+    authenticate: async () => ({}), store, checkLimit: async () => ({ allowed: true }),
+    search: async () => [{ id: "UCkids", name: "Kids" }, { id: "UCadult", name: "Adult" }, { id: "UCcached", name: "Cached" }],
+    kidCheck: async (ids) => { assert.deepEqual(ids, ["UCkids", "UCadult"], "a cached verdict is not checked again"); return { UCkids: { ok: true }, UCadult: { ok: false, share: 0.1 } }; }
+  });
+  await store.set("bobotv:kid:UCcached", JSON.stringify({ ok: true }));
+  const r = fakeRes();
+  await h({ method: "GET", headers: {}, query: { q: "songs" } }, r);
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.channels.map((c) => c.id), ["UCkids", "UCcached"]);
+  assert.equal(r.body.hidden, 1);
+  assert.equal(store.ttl.get("bobotv:kid:UCadult"), 7 * 86400);
+});
+
+test("/api/search shows nothing when the kid check cannot run", async () => {
+  const h = search.createHandler({
+    authenticate: async () => ({}), store: memStore(), checkLimit: async () => ({ allowed: true }),
+    search: async () => [{ id: "UC1", name: "X" }], kidCheck: async () => { throw new Error("quota"); }
+  });
+  const r = fakeRes();
+  await h({ method: "GET", headers: {}, query: { q: "x" } }, r);
+  assert.equal(r.code, 503);
+  assert.equal(r.body.error, "kid_check_unavailable");
+});
+
+test("/api/search?channel= answers the kid check for one channel", async () => {
+  const h = search.createHandler({
+    authenticate: async () => ({}), store: memStore(), checkLimit: async () => ({ allowed: true }), search: async () => [],
+    kidCheck: async (ids) => ({ [ids[0]]: { ok: false, madeForKids: false, share: 0.3 } })
+  });
+  const r = fakeRes();
+  await h({ method: "GET", headers: {}, query: { channel: "UC" + "a".repeat(22) } }, r);
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body, { channel: "UC" + "a".repeat(22), ok: false, madeForKids: false, share: 0.3 });
+  const bad = fakeRes();
+  await h({ method: "GET", headers: {}, query: { channel: "nope" } }, bad);
+  assert.equal(bad.code, 400);
 });

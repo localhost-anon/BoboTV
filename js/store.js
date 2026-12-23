@@ -4,6 +4,9 @@ const HIDDEN_KEY = "bobotv.hidden";
 const CONFIG_KEY = "bobotv.config";
 const BLOCKED_VIDEOS_KEY = "bobotv.blockedVideos";
 const LANGUAGE_BLOCKED_KEY = "bobotv.languageBlocked";
+const KEYWORDS_KEY = "bobotv.keywords";
+const KEYWORD_BLOCKED_KEY = "bobotv.keywordBlocked";
+const NOT_FOR_KIDS_KEY = "bobotv.notForKids";
 
 function parseArray(str) {
   if (!str) return [];
@@ -27,6 +30,35 @@ export function saveLanguageBlocked(storage, ids) {
   if (!Array.isArray(ids)) return;
   try { storage.setItem(LANGUAGE_BLOCKED_KEY, JSON.stringify(ids)); } catch (e) { /* storage full: keep the old list */ }
 }
+
+// The family's blocked words (synced). null = never saved: the server's
+// starter list applies (js/keywords.js DEFAULT_KEYWORDS).
+export function loadKeywords(storage) {
+  const raw = storage.getItem(KEYWORDS_KEY);
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter(function (k) { return typeof k === "string" && k; }) : null;
+  } catch (e) { return null; }
+}
+export function saveKeywords(storage, list) {
+  if (!Array.isArray(list)) return;
+  try { storage.setItem(KEYWORDS_KEY, JSON.stringify(list)); } catch (e) { /* storage full */ }
+}
+
+// From /api/feed: video ids the family's keywords hide, and followed channels
+// that fail the kid check (badge in Parents). Stored like languageBlocked.
+function loadIds(storage, key) {
+  return parseArray(storage.getItem(key)).filter(function (id) { return typeof id === "string" && id; });
+}
+function saveIds(storage, key, ids) {
+  if (!Array.isArray(ids)) return;
+  try { storage.setItem(key, JSON.stringify(ids)); } catch (e) { /* storage full */ }
+}
+export function loadKeywordBlocked(storage) { return loadIds(storage, KEYWORD_BLOCKED_KEY); }
+export function saveKeywordBlocked(storage, ids) { saveIds(storage, KEYWORD_BLOCKED_KEY, ids); }
+export function loadNotForKids(storage) { return loadIds(storage, NOT_FOR_KIDS_KEY); }
+export function saveNotForKids(storage, ids) { saveIds(storage, NOT_FOR_KIDS_KEY, ids); }
 
 export function loadConfig(storage) {
   const raw = storage.getItem(CONFIG_KEY);
@@ -102,12 +134,15 @@ export function effectiveChannels(baked, storage) {
 
 // --- Reconcile helpers (used to sync the localStorage cache with the backend) ---
 export function readState(storage) {
-  return {
+  const state = {
     added: loadAdded(storage),
     hidden: loadHidden(storage),
     blockedVideos: loadBlockedVideos(storage),
     limits: loadConfig(storage)
   };
+  const keywords = loadKeywords(storage);
+  if (keywords) state.keywords = keywords;
+  return state;
 }
 
 export function blockVideo(storage, video) {
@@ -144,6 +179,7 @@ export function writeState(storage, state) {
   if (state && state.limits && typeof state.limits === "object") {
     storage.setItem(CONFIG_KEY, JSON.stringify(state.limits));
   }
+  if (state && Array.isArray(state.keywords)) saveKeywords(storage, state.keywords);
 }
 
 export function isEmptyState(state) {

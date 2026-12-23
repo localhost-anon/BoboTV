@@ -157,6 +157,30 @@ The feed checks YouTube’s language tags for **English, Hindi and Marathi**.
 It uses the audio language first, then the title language. Untagged videos can
 still appear. The filter cannot verify what someone actually says in a video.
 
+### Kid safety checks
+
+**Only channels made for kids can be added.** A channel passes when YouTube
+marks the channel as made for kids, or when at least 80% of its 50 latest
+videos are marked as made for kids. Channel search uses YouTube's strict
+SafeSearch, and it hides results that fail the check ("2 channels hidden: not
+made for kids"). The server checks again when a family saves a new channel.
+A channel the family followed before this check keeps playing. If it fails,
+**Parents → Channels** shows "Not marked for kids", and you decide whether to
+remove it. Age-restricted videos never appear.
+
+**Blocked words hide videos from the channels you follow.** Open
+**Parents → Settings → Blocked words**. The list starts with words such as
+ghost, witch, zombie, monster, horror and scary, plus bhoot, chudail, भूत and
+चुड़ैल. Add or remove words; the list is shared by every device in the family.
+A word matches whole words and simple plurals in the **title, description and
+tags** ("ghost" hides "Ghosts", not "ghostwriter"). Bobo TV does not read
+spoken words or captions: the YouTube Data API does not give captions of other
+people's videos. A video that only says a word out loud can still appear;
+block it with a long press on OK.
+
+These checks are YouTube's labels and simple word matches. They make the feed
+safer; they do not replace a grown-up's look at a new channel.
+
 ## Families and devices
 
 **A family is up to 5 devices that share one set of rules.** On first start a

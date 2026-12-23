@@ -14,6 +14,8 @@
 //   bobotv:lock:crawl:<id>     short lock so two families never crawl at once
 const c = require("./_crypto.cjs");
 const ops = require("./_ops.cjs");
+const kw = require("./_keywords.cjs");
+const kid = require("./_kid.cjs");
 const { cleanState, visibleCount, lookup, MAX_CHANNELS, MAX_BLOCKED, MAX_SAVED } = require("./_state.cjs");
 
 const MAX_DEVICES = 5;
@@ -217,6 +219,7 @@ function publicState(fam, deviceId) {
     deviceId: deviceId,
     added: d.added || [], hidden: d.hidden || [], blockedVideos: d.blockedVideos || [],
     limits: d.limits || null,
+    keywords: kw.familyKeywords(d),
     devices: (d.devices || []).map(function (x) {
       return { id: x.id, name: x.name, kind: x.kind, joinedAt: x.joinedAt, self: x.id === deviceId };
     }),
@@ -317,7 +320,8 @@ async function familyFor(store, auth) {
 // follows from a stale list and leave removed channels followed.
 const SAVE_LOCK_S = 15;
 
-async function saveState(store, famIn, body, auth) {
+// opts.kidCheck: test hook for the YouTube kid check (api/_kid.cjs).
+async function saveState(store, famIn, body, auth, opts) {
   const next = cleanState(body);
   if (!next) throw new HttpError(400, "bad_body");
   const lock = "bobotv:lock:save:" + famIn.id;
@@ -328,15 +332,27 @@ async function saveState(store, famIn, body, auth) {
     // removed a moment ago cannot finish one more save.
     const fam = auth ? await familyFor(store, auth) : await loadFamily(store, famIn.id);
     if (!fam || fam.id !== famIn.id) throw new HttpError(401, "unknown_device");
-    return await saveLocked(store, fam, next);
+    return await saveLocked(store, fam, next, opts || {});
   } finally {
     // Release only our own lock: if it expired and another save took it, keep theirs.
     if (await store.get(lock) === token) await store.del(lock);
   }
 }
 
-async function saveLocked(store, fam, next) {
+async function saveLocked(store, fam, next, opts) {
   const before = { added: fam.data.added, hidden: fam.data.hidden };
+  // Kid check (user rule, 2026-12-23): a channel the family did not follow
+  // before must pass. Channels already followed stay, even if they fail.
+  const had = Object.create(null);
+  (fam.data.added || []).forEach(function (ch) { if (ch && ch.id) had[ch.id] = true; });
+  const fresh = next.added.filter(function (ch) { return !had[ch.id]; }).map(function (ch) { return ch.id; });
+  if (fresh.length) {
+    let verdicts;
+    try { verdicts = await kid.kidVerdicts(store, fresh, opts && opts.kidCheck, Date.now()); }
+    catch (e) { throw new HttpError(503, "kid_check_unavailable"); }
+    const refused = fresh.filter(function (id) { return !(verdicts[id] && verdicts[id].ok); });
+    if (refused.length) throw new HttpError(400, "not_for_kids", { channels: refused });
+  }
   // A family already over a limit may still save, but never grow past it.
   const visible = visibleCount(next);
   if (visible > MAX_CHANNELS && visible > visibleCount(before)) {
@@ -349,6 +365,7 @@ async function saveLocked(store, fam, next) {
   fam.data.hidden = next.hidden;
   fam.data.blockedVideos = next.blockedVideos;
   fam.data.limits = next.limits;
+  if (next.keywords !== undefined) fam.data.keywords = next.keywords;
   await saveFamily(store, fam);
   await updateFollows(store, fam.id, before, next);
   return { ok: true };

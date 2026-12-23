@@ -31,11 +31,12 @@ The backend stores families. A family is a group of up to 5 devices.
 
 | Key | Content | Retention |
 |---|---|---|
-| `bobotv:family:<id>` | The family's approved and hidden channels, blocked videos, screen-time and bedtime settings, and its device list (device id, a name such as "Samsung TV", join date). **Encrypted** with AES-256-GCM under a per-family key | Until the family is removed |
+| `bobotv:family:<id>` | The family's approved and hidden channels, blocked videos, blocked words, screen-time and bedtime settings, and its device list (device id, a name such as "Samsung TV", join date). **Encrypted** with AES-256-GCM under a per-family key | Until the family is removed |
 | `bobotv:device:<deviceId>` | That device's favorites, resume positions and minutes used today. **Encrypted** under the family key. The device's signing key, encrypted under the server master key | Until the device is removed from its family |
 | `bobotv:subs:<channelId>`, `bobotv:subscribed` | Which family ids follow a channel (ids only), so a channel is fetched once for all of them | While at least one family follows it |
-| `bobotv:videos:<channelId>` | Public YouTube metadata for a channel: video ids, titles, thumbnails, view counts, durations | Refreshed daily; 7 days after the last family stops following it |
-| `bobotv:search:<hash>` | Results of a channel-name search, keyed by a hash of the search text | 24 hours |
+| `bobotv:videos:<channelId>` | Public YouTube metadata for a channel: video ids, titles, descriptions and tags (for the blocked-words match; never sent to devices), thumbnails, view counts, durations, YouTube's made-for-kids labels | Refreshed daily; 7 days after the last family stops following it |
+| `bobotv:kid:<channelId>` | The kid-check result for a channel: passed or not, and the share of its latest videos marked as made for kids | 7 days |
+| `bobotv:search2:<hash>` | Results of a channel-name search, keyed by a hash of the search text | 24 hours |
 | `bobotv:pair:<code>` | A 6-digit join code and the family it joins | 10 minutes, or until used |
 | `bobotv:rl:*` | Rate-limit counters for channel search, new families and wrong join codes. The client IP is stored as a truncated SHA-256 hash, never as the address | 11 minutes (per-IP search and join), 2 days (new families and global) |
 

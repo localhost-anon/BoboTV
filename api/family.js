@@ -77,7 +77,7 @@ function createHandler(deps) {
       const family = await fam.familyFor(store, auth);
 
       if (method === "GET" && !action) { res.status(200).json(fam.publicState(family, auth.deviceId)); return; }
-      if (method === "POST" && action === "save") { res.status(200).json(await fam.saveState(store, family, parse(req), auth)); return; }
+      if (method === "POST" && action === "save") { res.status(200).json(await fam.saveState(store, family, parse(req), auth, { kidCheck: deps.kidCheck })); return; }
       if (method === "POST" && action === "code") { res.status(200).json(await fam.issueCode(store, family.id, fam.PAIR_TTL_S)); return; }
       if (method === "POST" && action === "remove") { res.status(200).json(await fam.removeDevice(store, family, String(parse(req).deviceId || ""))); return; }
       if (method === "POST" && action === "rename") {

@@ -2,9 +2,11 @@
 import { fetchFeed } from "./api.js";
 import { buildFeed } from "./popularity.js";
 import { openPlayer, closePlayer, pausePlayer, playPlayer, getPlaybackSnapshot, togglePlayback } from "./player.js";
-import { effectiveChannels, loadConfig, loadBlockedVideos, blockVideo, hideChannel, readState, loadLanguageBlocked, saveLanguageBlocked } from "./store.js";
+import { effectiveChannels, loadConfig, loadBlockedVideos, blockVideo, hideChannel, readState, loadLanguageBlocked, saveLanguageBlocked,
+  loadKeywords, loadKeywordBlocked, saveKeywordBlocked, saveNotForKids } from "./store.js";
+import { compile as compileKeywords, matches as keywordMatches, DEFAULT_KEYWORDS } from "./keywords.js";
 import { openParent, closeParent } from "./parent.js";
-import { searchChannels } from "./search.js";
+import { searchChannels, checkChannelKid } from "./search.js";
 import { loadRemote, saveRemote, requestCrawl, checkFamily, createFamily, joinFamily, newJoinCode, removeDevice, loadDeviceData, saveDeviceData } from "./remote.js";
 import { getIdentity, createSigner, enrollmentBody, defaultDeviceName } from "./identity.js";
 import { pullDeviceData, pushDeviceData, PUSH_EVERY_MS } from "./devicesync.js";
@@ -375,12 +377,28 @@ function upNextFromPool(poolVideos, ids) {
 // null = not read yet; the first use reads the list stored on the device, so
 // the filter also works before the first feed load and when a load fails.
 let languageBlockedIds = null;
+// Same idea for the family's keywords: ids the server hid (it also matched
+// the description and tags), and a title check for rows saved before the list
+// changed. The compiled list is kept until the list changes.
+let keywordBlockedIds = null;
+let keywordRe = { key: null, re: null };
+function familyKeywordRe(storage) {
+  const list = loadKeywords(storage) || DEFAULT_KEYWORDS;
+  const key = JSON.stringify(list);
+  if (keywordRe.key !== key) keywordRe = { key: key, re: compileKeywords(list) };
+  return keywordRe.re;
+}
 
 function childFilter() {
   const storage = window.localStorage;
   if (languageBlockedIds === null) languageBlockedIds = loadLanguageBlocked(storage);
-  const allowed = videoAllowed(effectiveChannels(bakedChannels, storage), loadBlockedVideos(storage), languageBlockedIds);
-  return function (video) { return allowed(video) && !isShort(video); };
+  if (keywordBlockedIds === null) keywordBlockedIds = loadKeywordBlocked(storage);
+  const allowed = videoAllowed(effectiveChannels(bakedChannels, storage), loadBlockedVideos(storage),
+    languageBlockedIds.concat(keywordBlockedIds));
+  const re = familyKeywordRe(storage);
+  return function (video) {
+    return allowed(video) && !isShort(video) && !(re && keywordMatches(re, video.title));
+  };
 }
 
 function visiblePools(allowed) {
@@ -1130,7 +1148,9 @@ function handleKeydown(e) {
 function closeParentAndRefresh() {
   const wasDashboard = !!parentEl.querySelector(".pdash");
   closeParent(parentEl);
-  if (wasDashboard) loadAndRenderFeed();
+  // Wait for a pending save (for example new keywords), so the server
+  // filters the feed with the new settings.
+  if (wasDashboard) lastSave.then(loadAndRenderFeed, loadAndRenderFeed);
   restoreHome(parentReturn);
 }
 
@@ -1141,8 +1161,11 @@ function openParentScreen() {
   openParent(parentEl, {
     baked: bakedChannels,
     storage: window.localStorage,
-    searchFn: function (q) {
-      return searchChannels(q, { fetchFn: function (url) { return apiRequest(url); } });
+    searchFn: function (q, onHidden) {
+      return searchChannels(q, { fetchFn: function (url) { return apiRequest(url); }, onHidden: onHidden });
+    },
+    kidCheck: function (id) {
+      return checkChannelKid(id, { fetchFn: function (url) { return apiRequest(url); } });
     },
     devices: {
       list: readDevices,
@@ -1453,10 +1476,18 @@ async function loadAndRenderFeed() {
     }
     const fetchFn = function (url) { return apiRequest(url); };
     var blockedByLanguage = [];
-    var pools = await fetchFeed({ fetchFn: fetchFn, throwOnError: true, onLanguageBlocked: function (ids) { blockedByLanguage = ids; } });
+    var lists = null;
+    var pools = await fetchFeed({ fetchFn: fetchFn, throwOnError: true,
+      onLanguageBlocked: function (ids) { blockedByLanguage = ids; },
+      onLists: function (l) { lists = l; } });
     if (request !== feedRequest) return;
     languageBlockedIds = blockedByLanguage;
     saveLanguageBlocked(window.localStorage, blockedByLanguage);
+    if (lists) {
+      keywordBlockedIds = lists.keywordBlocked;
+      saveKeywordBlocked(window.localStorage, lists.keywordBlocked);
+      saveNotForKids(window.localStorage, lists.notForKids);
+    }
     // Drop Shorts / vertical mobile clips everywhere (feed + browse).
     rawFeedPools = (pools || []).map(function (pool) { return filterShorts(pool || []); });
     rerenderFeedFromCache();
