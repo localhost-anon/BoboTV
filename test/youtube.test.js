@@ -206,3 +206,22 @@ test("checkChannelsKid checks the channel flag first, then the video share", asy
   assert.equal(out.UCmix.share, 0.6);
   assert.equal(calls.filter((u) => u.indexOf("/playlistItems") !== -1).length, 1, "the made-for-kids channel needs no video check");
 });
+
+test("kidVerdicts checks in batches of 50 and never caches an id the check did not answer", async () => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const kid = require("../api/_kid.cjs");
+  const { memStore } = require("./helpers/memstore.cjs");
+  const store = memStore();
+  const ids = Array.from({ length: 60 }, (_, i) => "UC" + String(i).padStart(22, "0"));
+  const batches = [];
+  const out = await kid.kidVerdicts(store, ids, async (part) => {
+    batches.push(part.length);
+    return Object.fromEntries(part.filter((id) => id !== ids[5]).map((id) => [id, { ok: true }]));
+  }, Date.now());
+  assert.deepEqual(batches, [50, 10]);
+  assert.equal(out[ids[59]].ok, true);
+  assert.equal(out[ids[5]].ok, false);
+  assert.equal(store.map.has("bobotv:kid:" + ids[5]), false, "no sticky fail");
+  assert.equal(store.map.has("bobotv:kid:" + ids[59]), true);
+});

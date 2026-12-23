@@ -321,38 +321,18 @@ async function familyFor(store, auth) {
 const SAVE_LOCK_S = 15;
 
 // opts.kidCheck: test hook for the YouTube kid check (api/_kid.cjs).
-async function saveState(store, famIn, body, auth, opts) {
-  const next = cleanState(body);
-  if (!next) throw new HttpError(400, "bad_body");
-  const lock = "bobotv:lock:save:" + famIn.id;
-  const token = c.randomId(8);
-  if (!(await store.setNX(lock, token, SAVE_LOCK_S))) throw new HttpError(409, "busy");
-  try {
-    // Re-read the family and re-check membership under the lock, so a device
-    // removed a moment ago cannot finish one more save.
-    const fam = auth ? await familyFor(store, auth) : await loadFamily(store, famIn.id);
-    if (!fam || fam.id !== famIn.id) throw new HttpError(401, "unknown_device");
-    return await saveLocked(store, fam, next, opts || {});
-  } finally {
-    // Release only our own lock: if it expired and another save took it, keep theirs.
-    if (await store.get(lock) === token) await store.del(lock);
-  }
-}
+// Kid check limits on save: new channels per save (one YouTube batch), and
+// uncached channel checks per family per UTC day (each about 3 quota units).
+const MAX_NEW_PER_SAVE = kid.BATCH;
+const KID_CHECKS_PER_DAY = 100;
 
-async function saveLocked(store, fam, next, opts) {
-  const before = { added: fam.data.added, hidden: fam.data.hidden };
-  // Kid check (user rule, 2026-12-23): a channel the family did not follow
-  // before must pass. Channels already followed stay, even if they fail.
+function newChannelIds(fam, next) {
   const had = Object.create(null);
   (fam.data.added || []).forEach(function (ch) { if (ch && ch.id) had[ch.id] = true; });
-  const fresh = next.added.filter(function (ch) { return !had[ch.id]; }).map(function (ch) { return ch.id; });
-  if (fresh.length) {
-    let verdicts;
-    try { verdicts = await kid.kidVerdicts(store, fresh, opts && opts.kidCheck, Date.now()); }
-    catch (e) { throw new HttpError(503, "kid_check_unavailable"); }
-    const refused = fresh.filter(function (id) { return !(verdicts[id] && verdicts[id].ok); });
-    if (refused.length) throw new HttpError(400, "not_for_kids", { channels: refused });
-  }
+  return next.added.filter(function (ch) { return !had[ch.id]; }).map(function (ch) { return ch.id; });
+}
+
+function checkListLimits(before, next) {
   // A family already over a limit may still save, but never grow past it.
   const visible = visibleCount(next);
   if (visible > MAX_CHANNELS && visible > visibleCount(before)) {
@@ -361,6 +341,59 @@ async function saveLocked(store, fam, next, opts) {
   if (next.added.length > MAX_SAVED || next.hidden.length > MAX_BLOCKED || next.blockedVideos.length > MAX_BLOCKED) {
     throw new HttpError(409, "list_limit", { maxBlocked: MAX_BLOCKED });
   }
+}
+
+// Kid check (user rule, 2026-12-23): a channel the family did not follow
+// before must pass. Channels already followed stay, even if they fail.
+async function kidCheckNew(store, fam, ids, opts) {
+  if (!ids.length) return;
+  if (ids.length > MAX_NEW_PER_SAVE) throw new HttpError(409, "too_many_new", { max: MAX_NEW_PER_SAVE });
+  const cost = await kid.uncachedCount(store, ids);
+  if (cost) {
+    const day = new Date().toISOString().slice(0, 10);
+    const key = "bobotv:kidq:" + fam.id + ":" + day;
+    const usedBefore = Number(await store.get(key).catch(function () { return 0; })) || 0;
+    if (usedBefore + cost > KID_CHECKS_PER_DAY) throw new HttpError(429, "rate_limited", { retryAfterSec: 3600 });
+    // Count each uncached channel. KV down: fail open, like /api/search.
+    for (let i = 0; i < cost; i++) await store.incr(key).catch(function () { return 0; });
+    await store.expire(key, 2 * 86400).catch(function () {});
+  }
+  let verdicts;
+  try { verdicts = await kid.kidVerdicts(store, ids, opts && opts.kidCheck, Date.now()); }
+  catch (e) { throw new HttpError(503, "kid_check_unavailable"); }
+  const refused = ids.filter(function (id) { return !(verdicts[id] && verdicts[id].ok); });
+  if (refused.length) throw new HttpError(400, "not_for_kids", { channels: refused });
+}
+
+async function saveState(store, famIn, body, auth, opts) {
+  const next = cleanState(body);
+  if (!next) throw new HttpError(400, "bad_body");
+  // Run the limits and the kid check (the slow YouTube part) before the lock,
+  // so the lock never expires during a YouTube call. Under the lock the check
+  // runs again on the re-read family; it then reads only cached verdicts.
+  checkListLimits({ added: famIn.data.added, hidden: famIn.data.hidden }, next);
+  await kidCheckNew(store, famIn, newChannelIds(famIn, next), opts);
+  const lock = "bobotv:lock:save:" + famIn.id;
+  const token = c.randomId(8);
+  if (!(await store.setNX(lock, token, SAVE_LOCK_S))) throw new HttpError(409, "busy");
+  try {
+    // Re-read the family and re-check membership under the lock, so a device
+    // removed a moment ago cannot finish one more save.
+    const fam = auth ? await familyFor(store, auth) : await loadFamily(store, famIn.id);
+    if (!fam || fam.id !== famIn.id) throw new HttpError(401, "unknown_device");
+    return await saveLocked(store, fam, next, opts || {}, lock, token);
+  } finally {
+    // Release only our own lock: if it expired and another save took it, keep theirs.
+    if (await store.get(lock) === token) await store.del(lock);
+  }
+}
+
+async function saveLocked(store, fam, next, opts, lock, token) {
+  const before = { added: fam.data.added, hidden: fam.data.hidden };
+  checkListLimits(before, next);
+  await kidCheckNew(store, fam, newChannelIds(fam, next), opts);
+  // Write only while this save still holds the lock.
+  if (lock && (await store.get(lock)) !== token) throw new HttpError(409, "busy");
   fam.data.added = next.added;
   fam.data.hidden = next.hidden;
   fam.data.blockedVideos = next.blockedVideos;

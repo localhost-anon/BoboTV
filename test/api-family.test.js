@@ -444,13 +444,15 @@ test("a device removed from its family cannot save, and a save never releases an
   const famApi = require("../api/_family.cjs");
   const loaded = await famApi.loadFamily(env.store, fam.familyId);
   await call(env.family, signed(owner, "POST", "/api/family?action=remove", { deviceId: other.deviceId }));
-  await assert.rejects(famApi.saveState(env.store, loaded, { added: [{ id: UC(1), name: "x" }], hidden: [] }, auth), (e) => e.code === "unknown_device");
+  const okKid = { kidCheck: async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }])) };
+  await assert.rejects(famApi.saveState(env.store, loaded, { added: [{ id: UC(1), name: "x" }], hidden: [] }, auth, okKid), (e) => e.code === "unknown_device");
   assert.deepEqual(await env.store.smembers("bobotv:subscribed"), []);
   // Another save's lock (different token) survives our release.
   const lock = "bobotv:lock:save:" + fam.familyId;
   const origSetNX = env.store.setNX;
   env.store.setNX = async function (k, v, s) { const ok = await origSetNX.call(this, k, v, s); if (k === lock) env.store.map.set(lock, "someone-else"); return ok; };
-  await famApi.saveState(env.store, loaded, { added: [], hidden: [] }, { familyId: fam.familyId, deviceId: owner.deviceId });
+  // A save that lost its lock does not write, and keeps the other save's lock.
+  await assert.rejects(famApi.saveState(env.store, loaded, { added: [], hidden: [] }, { familyId: fam.familyId, deviceId: owner.deviceId }, okKid), (e) => e.code === "busy");
   assert.equal(env.store.map.get(lock), "someone-else");
 });
 
@@ -513,4 +515,25 @@ test("a family starts with the starter keywords and can change them; the feed hi
   await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }], keywords: [] }));
   feed = (await call(env.feed, signed(a, "GET", "/api/feed"))).body;
   assert.equal(feed.pools[0].videos.length, 3);
+});
+
+test("a save may add at most 50 new channels, and uncached kid checks stop at 100 channels a day per family", async () => {
+  let calls = 0;
+  const env = setup(async (ids) => { calls++; return Object.fromEntries(ids.map((id) => [id, { ok: true }])); });
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const many = Array.from({ length: 51 }, (_, i) => ({ id: UC(100 + i), name: "c" + i }));
+  const big = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: many }));
+  assert.equal(big.code, 409);
+  assert.ok(["too_many_new", "channel_limit"].includes(big.body.error), big.body.error);
+  assert.equal(calls, 0, "refused before any YouTube call");
+  const day = new Date().toISOString().slice(0, 10);
+  const famId = [...env.store.map.keys()].find((k) => k.startsWith("bobotv:family:")).slice("bobotv:family:".length);
+  env.store.map.set("bobotv:kidq:" + famId + ":" + day, "100");
+  const over = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(200), name: "x" }] }));
+  assert.equal(over.code, 429);
+  // A cached verdict costs no quota, so that add still works.
+  env.store.map.set("bobotv:kid:" + UC(201), JSON.stringify({ ok: true }));
+  const cached = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(201), name: "y" }] }));
+  assert.equal(cached.code, 200);
 });
