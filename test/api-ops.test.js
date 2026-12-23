@@ -336,3 +336,43 @@ test("an Android TV joins as kind atv, is named Android TV and is counted on its
   assert.equal(s.days[0].joinedDevices.atv, 1);
   assert.equal(s.activeLast7Days.atv, 1);
 });
+
+test("a sent report keeps its fixed fields for 30 days, 5 per device per day", async () => {
+  const env = setup();
+  const tv = device("tv", 1);
+  await startFamily(env, tv);
+  const send = (body) => call(env.report, signed(tv, "POST", "/api/report?action=diag", body));
+  const ok = await send({
+    kind: "playback", reason: "yt_150", stage: "playing", videoId: "abcDEF12345", title: "Dino Song",
+    channelName: "Dino Channel", platform: "tizen", version: "1.1.0", userAgent: "Mozilla/5.0 Chrome/76",
+    viewport: "1920x1080", online: true, elapsedMs: 4200, note: "x".repeat(900),
+    progress: { secret: "history" }, saved: ["fav1"],
+    recent: [{ at: "2026-12-22T11:59:00Z", type: "player_error", screen: "player", extra: "drop" }]
+  });
+  assert.equal(ok.code, 200);
+  const key = "bobotv:diag:" + ok.body.id;
+  assert.equal(env.store.ttl.get(key), 30 * 86400);
+  const rec = JSON.parse(env.store.map.get(key));
+  assert.equal(rec.deviceId, tv.deviceId);
+  assert.equal(rec.kind, "tv");
+  assert.equal(rec.report.reason, "yt_150");
+  assert.equal(rec.report.title, "Dino Song");
+  assert.equal(rec.report.online, true);
+  assert.equal(rec.report.note.length, 500, "the note is cut to 500 characters");
+  assert.equal(rec.report.progress, undefined, "unknown fields are dropped");
+  assert.equal(rec.report.saved, undefined, "favorites are never stored");
+  assert.deepEqual(rec.report.recent, [{ at: "2026-12-22T11:59:00Z", type: "player_error", screen: "player" }]);
+
+  for (let i = 0; i < 4; i++) assert.equal((await send({ kind: "feedback", note: "n" + i })).code, 200);
+  assert.equal((await send({ kind: "feedback" })).code, 429, "the 6th report of the day is refused");
+
+  const list = (await admin(env, "diags", {})).body.reports;
+  assert.equal(list.length, 5);
+  assert.ok(list.every((r) => r.deviceId === tv.deviceId));
+});
+
+test("a sent report needs a signed device", async () => {
+  const env = setup();
+  const r = await call(env.report, { method: "POST", url: "/api/report?action=diag", query: { action: "diag" }, headers: {}, body: { kind: "feedback" } });
+  assert.ok(r.code === 401 || r.code === 400, "unsigned report refused: " + r.code);
+});

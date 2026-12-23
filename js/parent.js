@@ -177,7 +177,7 @@ function buildOverview(container, opts, nav) {
   const sgrid = el("div", "povw__safegrid");
   [
     ["No ads", "Nothing interrupts playback"],
-    ["No profiling", "Anonymous counts and error types only"],
+    ["No profiling", "Anonymous counts; details only in a report you send"],
     ["Approved channels only", "You choose every creator"],
     ["History stays on this device", "Watch data never leaves the TV"]
   ].forEach(function (it) {
@@ -192,6 +192,42 @@ function buildOverview(container, opts, nav) {
     sgrid.appendChild(cell);
   });
   cardSafety.appendChild(sgrid);
+
+  // --- Help & feedback: one press sends the device details and the last
+  // errors (js/report.js buildDiag), with an optional note. ---
+  if (opts.sendFeedback) {
+    const cardHelp = el("div", "pcard povw__help");
+    ov.appendChild(cardHelp);
+    cardHelp.appendChild(el("h3", "parent__subtitle", "Help & feedback"));
+    cardHelp.appendChild(el("p", "pcard__sub",
+      "Something not working? Send a report. It holds this device's type, app version and recent errors."));
+    const helpRow = el("div", "povw__helprow");
+    const note = el("input", "parent__input povw__helpnote");
+    note.setAttribute("type", "text");
+    note.setAttribute("maxlength", "500");
+    note.setAttribute("placeholder", "What went wrong? (optional)");
+    note.setAttribute("aria-label", "Feedback note (optional)");
+    const sendBtn = el("button", "bt-cta povw__helpbtn", "Send feedback");
+    sendBtn.addEventListener("click", function () {
+      const state = sendBtn.getAttribute("data-state");
+      if (state === "busy" || state === "sent") return;
+      sendBtn.setAttribute("data-state", "busy");
+      sendBtn.textContent = "Sending…";
+      Promise.resolve(opts.sendFeedback(note.value || "")).then(function (r) {
+        const ok = !!(r && r.ok);
+        sendBtn.setAttribute("data-state", ok ? "sent" : "");
+        sendBtn.textContent = ok ? "Feedback sent ✓"
+          : r && r.status === 429 ? "Too many reports today" : "Not sent. Try again";
+        if (ok) note.value = "";
+      }, function () {
+        sendBtn.setAttribute("data-state", "");
+        sendBtn.textContent = "Not sent. Try again";
+      });
+    });
+    helpRow.appendChild(note);
+    helpRow.appendChild(sendBtn);
+    cardHelp.appendChild(helpRow);
+  }
   const historyHint = sgrid.lastChild.querySelector(".povw__safe-sub");
   const tvHint = historyHint.textContent;
   return function arrangeOverview(compact) {

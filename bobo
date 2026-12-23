@@ -75,6 +75,7 @@ bobo — Bobo TV ops toolkit
   bobo device <id|prefix>   One device: activity, block, review request
   bobo flagged [days]       Devices and IPs over an abuse threshold (hints only)
   bobo reviews              Review requests from blocked devices
+  bobo reports [n]          Sent reports ("Send report" / "Send feedback"), newest first (default 20)
   bobo block <id> [reason]  Block a device; its last IP cannot create or join for 7 days
   bobo unblock <id>         Remove a block
 EOF
@@ -205,6 +206,10 @@ cmd_errors()  { admin_post errors  "{\"days\":${1:-7}}"  | ops_print errors; }
 cmd_devices() { admin_post devices | ops_print devices; }
 cmd_flagged() { admin_post flagged "{\"days\":${1:-7}}"  | ops_print flagged; }
 cmd_reviews() { admin_post reviews | ops_print reviews; }
+cmd_reports() {
+  local n="${1:-20}"; [[ "$n" =~ ^[0-9]+$ ]] || die "give a number of reports"
+  admin_post diags "{\"limit\":$n}" | ops_print diags
+}
 cmd_device()  { local id; id="$(resolve_device "${1:-}")"; admin_post device "{\"deviceId\":\"$id\"}" | ops_print device; }
 cmd_block()   {
   local id; id="$(resolve_device "${1:-}")"; shift || true
@@ -230,7 +235,7 @@ main() {
     health) cmd_health ;; crawl) cmd_crawl "${1:-}" ;;
     tv) cmd_tv "$@" ;; family) cmd_family "$@" ;;
     stats) cmd_stats "$@" ;; errors) cmd_errors "$@" ;; devices) cmd_devices ;; device) cmd_device "$@" ;;
-    flagged) cmd_flagged "$@" ;; reviews) cmd_reviews ;; block) cmd_block "$@" ;; unblock) cmd_unblock "$@" ;;
+    flagged) cmd_flagged "$@" ;; reviews) cmd_reviews ;; reports) cmd_reports "$@" ;; block) cmd_block "$@" ;; unblock) cmd_unblock "$@" ;;
     *) c_red "unknown command: $cmd"; echo; cmd_help; exit 1 ;;
   esac
 }

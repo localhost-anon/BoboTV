@@ -34,6 +34,18 @@ export function buildPlayerVars(playlistIds, origin, startSeconds) {
 }
 
 const START_TIMEOUT = 15000;
+
+// Pure: a short reason code for a failed start. The app counts it (no video
+// ID) and puts it in a sent report.
+//   yt_<code>       the YouTube player's onError code (2, 5, 100, 101, 150 ...)
+//   timeout_<stage> nothing played in 15 s; stage = api (script not loaded),
+//                   player (no ready event), buffering or start (ready, no frame)
+//   autoplay_blocked, api_load, play_threw, not_allowed
+export function failureReason(kind, data, stage) {
+  if (kind === "yt") return "yt_" + (/^[0-9]{1,4}$/.test(String(data)) ? String(data) : "unknown");
+  if (kind === "timeout") return "timeout_" + (/^[a-z]{1,12}$/.test(stage || "") ? stage : "start");
+  return /^[a-z_]{1,30}$/.test(kind || "") ? kind : "unknown";
+}
 let apiReady = null;
 function loadApi() {
   if (window.YT && window.YT.Player) return Promise.resolve();
@@ -278,7 +290,8 @@ function dispose() {
 export function openPlayer(container, videoId, playlistIds, options) {
   dispose();
   const opts = options || {};
-  const current = { id: videoId, played: false, lastSave: 0, deadline: null, poll: null };
+  const current = { id: videoId, played: false, lastSave: 0, deadline: null, poll: null,
+    stage: "api", lastState: "", startedAt: Date.now() };
   session = current;
   upNextList = opts.upNext || [];
   container.innerHTML = "";
@@ -302,18 +315,27 @@ export function openPlayer(container, videoId, playlistIds, options) {
     current.lastSave = Date.now();
     return snapshot;
   }
-  function fail() {
+  function fail(kind, data) {
     if (session !== current) return;
     const snapshot = checkpoint();
     const id = playingVideoId() || current.id;
+    const info = {
+      reason: failureReason(kind, data, current.stage),
+      stage: current.stage,
+      lastState: current.lastState,
+      elapsedMs: Date.now() - current.startedAt,
+      played: current.played
+    };
     dispose();
-    if (opts.onError) opts.onError(id, snapshot);
+    if (opts.onError) opts.onError(id, snapshot, info);
   }
   function watchStartup() {
-    if (!current.deadline) current.deadline = setTimeout(fail, START_TIMEOUT);
+    if (!current.deadline) current.deadline = setTimeout(function () { fail("timeout"); }, START_TIMEOUT);
   }
   function onStateChange(event) {
     if (session !== current) return;
+    current.lastState = String(event.data);
+    if (!current.played) current.stage = event.data === 3 ? "buffering" : "start";
     if (event.data !== 1) hideChip();
     setPausedBadge(event.data === 2 && current.played);
     // Paused or cued before the first frame: the player needs a tap or OK,
@@ -343,7 +365,7 @@ export function openPlayer(container, videoId, playlistIds, options) {
     clearTimeout(current.deadline);
     current.deadline = null;
     const id = playingVideoId() || current.id;
-    if (opts.canPlay && !opts.canPlay(id)) { fail(); return; }
+    if (opts.canPlay && !opts.canPlay(id)) { fail("not_allowed"); return; }
     const advanced = id !== current.id;
     if (advanced && current.played && opts.onVideoEnd) opts.onVideoEnd(current.id);
     current.id = id;
@@ -354,6 +376,7 @@ export function openPlayer(container, videoId, playlistIds, options) {
   watchStartup();
   loadApi().then(function () {
     if (session !== current) return;
+    current.stage = "player";
     const instance = new window.YT.Player(mount, {
       width: "100%", height: "100%", videoId: videoId,
       host: "https://www.youtube.com",
@@ -361,11 +384,12 @@ export function openPlayer(container, videoId, playlistIds, options) {
       events: {
         onReady: function (event) {
           if (session !== current) return;
-          try { event.target.playVideo(); } catch (err) { fail(); }
+          if (!current.played) current.stage = "start";
+          try { event.target.playVideo(); } catch (err) { fail("play_threw"); }
         },
         onStateChange: onStateChange,
-        onError: fail,
-        onAutoplayBlocked: fail
+        onError: function (event) { fail("yt", event && event.data); },
+        onAutoplayBlocked: function () { fail("autoplay_blocked"); }
       }
     });
     if (session !== current) {
@@ -379,7 +403,7 @@ export function openPlayer(container, videoId, playlistIds, options) {
       if (current.played && Date.now() - current.lastSave >= 10000 &&
           player.getPlayerState && player.getPlayerState() === 1) checkpoint();
     }, 1000);
-  }).catch(fail);
+  }).catch(function () { fail(current.stage === "api" ? "api_load" : "player_threw"); });
 }
 
 export function pausePlayer() { if (player && player.pauseVideo) { try { player.pauseVideo(); } catch (e) {} } }

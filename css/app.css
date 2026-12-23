@@ -1885,6 +1885,13 @@ html, body {
 .povw__lib-sub { color: var(--pv-ink-soft); font-size: 16px; }
 .povw__lib .bt-cta { margin-top: 14px; }
 .povw__safegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* Help & feedback card: note field + Send feedback on one row (margins, not
+   flex gap: Chromium 76). Stacks on phones. */
+.povw__help .pcard__sub { margin: 4px 0 14px; }
+.povw__helprow { display: flex; align-items: center; }
+.povw__helprow > * + * { margin-left: 14px; }
+.povw__helpnote { flex: 1 1 auto; min-width: 0; }
+.povw__helpbtn { flex: 0 0 auto; }
 .povw__safe { display: flex; align-items: flex-start; background: var(--pv-card); border: 1px solid var(--pv-line); border-radius: 14px; padding: 14px 16px; }
 .povw__safe > * + * { margin-left: 12px; }
 .povw__safe-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 auto; background: #DCFCE7; color: #15803D; border-radius: 9px; }
@@ -1981,6 +1988,8 @@ html, body {
 }
 @media (max-width: 767px) {
   .povw__safegrid { grid-template-columns: 1fr; }
+  .povw__helprow { flex-direction: column; align-items: stretch; }
+  .povw__helprow > * + * { margin-left: 0; margin-top: 12px; }
   .pchips { flex-wrap: wrap; }
   .pchips > * + * { margin-left: 0; }
   .pchip { flex-basis: 100%; margin-top: 10px; }

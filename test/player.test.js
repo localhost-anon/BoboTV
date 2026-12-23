@@ -246,3 +246,34 @@ test("the paused overlay says Tap to play on touch-only screens and Press OK els
   assert.equal(pausedLabel(null), "Press OK to play");
   assert.equal(pausedLabel({}), "Press OK to play");
 });
+
+test("failureReason names the cause of a failed start", async () => {
+  const { failureReason } = await import("../js/player.js");
+  assert.equal(failureReason("yt", 150), "yt_150");
+  assert.equal(failureReason("yt", "<b>"), "yt_unknown");
+  assert.equal(failureReason("timeout", null, "buffering"), "timeout_buffering");
+  assert.equal(failureReason("timeout", null, "Bad Stage"), "timeout_start");
+  assert.equal(failureReason("autoplay_blocked"), "autoplay_blocked");
+  assert.equal(failureReason({}), "unknown");
+});
+
+test("onError gets the reason and stage of a failure", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { openPlayer, closePlayer } = await import("../js/player.js");
+  const dom = fakeDom();
+  const got = [];
+  openPlayer(dom.container, "a", ["a"], { onError(id, snapshot, info) { got.push(info); } });
+  await Promise.resolve();
+  dom.players[0].events.onError({ data: 150 });
+  assert.equal(got.length, 1);
+  assert.equal(got[0].reason, "yt_150");
+  assert.equal(got[0].stage, "player");
+
+  openPlayer(dom.container, "a", ["a"], { onError(id, snapshot, info) { got.push(info); } });
+  await Promise.resolve();
+  dom.players[1].emit(3);
+  t.mock.timers.tick(15000);
+  assert.equal(got[1].reason, "timeout_buffering");
+  assert.equal(got[1].lastState, "3");
+  closePlayer(dom.container);
+});

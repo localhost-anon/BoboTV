@@ -74,10 +74,25 @@ deployment's own database and is not shared with anyone.
   seen, its request and error counts, and a short hash of the IP it last used
   (never the IP itself). The record is deleted 30 days after the device's last
   activity.
-- **App error reports:** when something fails in the app, the device sends the
-  error type, the screen, the platform and the app version. Never a video,
-  title, search, message or anything about what a child watched. At most 20 per
-  device per day.
+- **App error counts:** when something fails in the app, the device sends the
+  error type, the screen, the platform and the app version. For a video that
+  does not play, the error type holds a short reason code, for example
+  `player_yt_150` (YouTube refused the embed) or `player_timeout_buffering`.
+  These counts never hold a video, title, search, message or anything about
+  what a child watched. At most 20 per device per day.
+- **Sent reports:** a report is sent only when someone presses **Send report**
+  (on the "This video couldn't play" screen) or **Send feedback** (in Parents).
+  A report holds:
+  - the failure reason, the player stage and how long the start took;
+  - the video ID, title and channel of the video that did not play (playback
+    reports only);
+  - the optional note typed in Parents (up to 500 characters);
+  - the device ID, platform, app version, browser user agent, screen size,
+    online state and connection type;
+  - the last 20 app error types on this device, with their times.
+
+  A report never holds watch history, favorites, resume positions or the
+  channel list. Reports are kept for 30 days. A device can send 5 per day.
 - **Abuse flags and blocking:** repeated failed signatures, wrong join codes or
   over-limit requests are counted per device or per IP hash. The operator can
   block a device ID. A blocked device sees "This device is blocked" and can ask
@@ -95,8 +110,8 @@ collection; it can only restrict which videos are reachable.
 
 - No ads from Bobo TV and no ad tracking.
 - No profiling, no recommendation engine, no behavioural data sent anywhere.
-  The operations data above are counts and error types, kept on the
-  deployment's own database.
+  The operations data above are counts and error types, plus the reports
+  that a person chose to send, kept on the deployment's own database.
 - No sale or sharing of data with anyone.
 - No readable server-side record of what a child watched: resume positions
   and favorites are stored only encrypted, per device, so a reinstall can

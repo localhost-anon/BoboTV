@@ -4,6 +4,7 @@
 //   devices           every device seen in the last 30 days
 //   device {deviceId} one device: activity, block, review request
 //   flagged {days}    devices and IPs over an abuse threshold (hints, not blocks)
+//   diags {limit}     sent reports, newest first (30 days)
 //   reviews           open review requests from blocked devices
 //   block {deviceId, reason}   refuse the device; its last IP cannot create or join for 7 days
 //   unblock {deviceId}
@@ -49,6 +50,7 @@ function createHandler(deps) {
       else if (action === "devices") out = { devices: await ops.devices(store, t) };
       else if (action === "device") out = await ops.deviceInfo(store, deviceIdOf(body), t);
       else if (action === "flagged") out = { flagged: await ops.flagged(store, t, body.days), thresholds: ops.FLAG_AT };
+      else if (action === "diags") out = { reports: await ops.listDiags(store, body.limit) };
       else if (action === "reviews") out = { reviews: await ops.listAppeals(store) };
       else if (action === "block") out = await ops.block(store, deviceIdOf(body), body.reason, t);
       else if (action === "unblock") out = await ops.unblock(store, deviceIdOf(body));
