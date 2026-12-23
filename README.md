@@ -25,6 +25,7 @@
 
 <p align="center">
   <a href="#screen-tour">Screen tour</a> ·
+  <a href="#safe-by-default">Kid safety</a> ·
   <a href="#family-guide">Family guide</a> ·
   <a href="#samsung-tv">Samsung TV</a> ·
   <a href="#android-tv">Android TV</a> ·
@@ -71,6 +72,28 @@ get the signed APK from [Releases](https://github.com/localhost-anon/BoboTV/rele
 > 5 devices that share channels, limits and blocks. The instance at
 > `bobotv.pscloud.dev` is run by the author. For your own server and API quota,
 > [deploy your own copy](#self-hosting).
+
+## Safe by default
+
+Grown-ups approve every channel, and Bobo TV adds its own checks on top:
+
+- 🧒 **Only channels made for kids.** Bobo TV adds a channel only when YouTube
+  marks it made for kids, or marks at least 80% of its 50 latest videos made for kids.
+- 🔍 **Strict search.** Channel search uses YouTube's strict SafeSearch and hides
+  channels that fail the kid check.
+- 🚫 **Block videos by word.** Add words like *ghost* or *witch*. Bobo TV hides
+  every video with that word in its title, description or tags, on every device
+  in the family. Starter words in English and Hindi are ready on day one.
+- 🔞 **No age-restricted videos.** Bobo TV removes them before they reach the feed.
+- ⚠️ **A flag on older channels.** A channel you followed before the kid check keeps playing.
+  If it fails the check, Parents marks it "Not marked for kids", and you decide.
+
+| Search hides grown-up channels | Older channels get a flag | Block videos by word |
+| --- | --- | --- |
+| [![Channel search results with the note "2 channels hidden: not made for kids"](docs/media/kid-search.png)](docs/media/kid-search.png) | [![Channel list where one channel shows "Not marked for kids"](docs/media/kid-badge.png)](docs/media/kid-badge.png) | [![Blocked tab showing the Block videos by word card with word chips such as ghost, witch and भूत](docs/media/block-words.png)](docs/media/block-words.png) |
+| Results that fail the kid check never show. | You choose to keep or remove the channel. | One list for the whole family, with plurals included. |
+
+[How the checks work, and their limits →](#kid-safety-checks)
 
 ## Screen tour
 
