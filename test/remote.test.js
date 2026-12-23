@@ -103,7 +103,7 @@ function bridge(handler) {
 test("a device joins with a code, then its signed requests pass the server check", async () => {
   const store = memStore();
   let now = Date.parse("2026-12-22T12:00:00Z");
-  const handler = familyApi.createHandler({ store, now: () => now });
+  const handler = familyApi.createHandler({ store, now: () => now, kidCheck: async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }])) });
   const fetchFn = bridge(handler);
   const tv = await deriveIdentity(SEED, "tv");
   const created = await fetchFn("/api/family?action=create", { method: "POST", body: JSON.stringify(enrollmentBody(tv, { name: "TV" })) });

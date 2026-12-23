@@ -31,3 +31,18 @@ test("searchErrorMessage maps a rate-limit error to the parent-facing message", 
   assert.equal(searchErrorMessage(new Error("net")), "Couldn't search right now.");
   assert.equal(searchErrorMessage(undefined), "Couldn't search right now.");
 });
+
+test("searchChannels reports how many results the kid check hid, and a 503 rejects with kid_check", async () => {
+  const { searchChannels, hiddenMessage, checkChannelKid } = await import("../js/search.js");
+  let hidden = -1;
+  const out = await searchChannels("x", { onHidden: (n) => { hidden = n; }, fetchFn: async () => ({ ok: true, status: 200, json: async () => ({ channels: [{ id: "UC1" }], hidden: 2 }) }) });
+  assert.deepEqual(out, [{ id: "UC1" }]);
+  assert.equal(hidden, 2);
+  assert.equal(hiddenMessage(2), "2 channels hidden: not made for kids.");
+  assert.equal(hiddenMessage(1), "1 channel hidden: not made for kids.");
+  assert.equal(hiddenMessage(0), "");
+  await assert.rejects(searchChannels("x", { fetchFn: async () => ({ ok: false, status: 503 }) }), (e) => e.code === "kid_check");
+  const v = await checkChannelKid("UC1", { fetchFn: async (u) => { assert.ok(u.includes("channel=UC1")); return { ok: true, status: 200, json: async () => ({ ok: false, share: 0.4 }) }; } });
+  assert.deepEqual(v, { ok: false, share: 0.4 });
+  await assert.rejects(checkChannelKid("UC1", { fetchFn: async () => ({ ok: false, status: 503 }) }), (e) => e.code === "kid_check");
+});

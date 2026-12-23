@@ -1,5 +1,6 @@
 // Cleans a household state from a request body: channels, hidden channels,
 // blocked videos and limits. Returns null for a body that is not an object.
+const kw = require("./_keywords.cjs");
 const CHANNEL_ID = /^UC[0-9A-Za-z_-]{20,24}$/;
 // Size limits for one family. Only visible channels (added and not hidden)
 // are crawled, so MAX_CHANNELS bounds what a family costs in YouTube quota.
@@ -80,7 +81,10 @@ function cleanState(body) {
     const overrideMin = typeof rl.overrideMin === "number" && rl.overrideMin > 0 ? Math.floor(rl.overrideMin) : 15;
     limits = { budgetMin: budgetMin, bedtime: bedtime, bedtimeEnabled: rl.bedtimeEnabled !== false, overrideMin: overrideMin };
   }
-  return { added: added, hidden: hidden, blockedVideos: blockedVideos, limits: limits };
+  // keywords: the family's blocked words. Absent = keep the saved list (an
+  // older app sends none). A bad value is ignored the same way.
+  const keywords = body.keywords === undefined ? undefined : (kw.cleanKeywords(body.keywords) || undefined);
+  return { added: added, hidden: hidden, blockedVideos: blockedVideos, limits: limits, keywords: keywords };
 }
 
 module.exports = { cleanState, visibleCount, lookup, MAX_ROWS, CHANNEL_ID, MAX_CHANNELS, MAX_BLOCKED, MAX_SAVED };

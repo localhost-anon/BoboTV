@@ -53,7 +53,7 @@ function setup() {
   const store = memStore();
   ops.forgetCache(store);
   let t = NOW;
-  const deps = { store, now: () => t };
+  const deps = { store, now: () => t, kidCheck: async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }])) };
   return {
     store,
     advance(ms) { t += ms; },

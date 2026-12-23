@@ -2210,3 +2210,43 @@ html, body {
   .bt-vloader__shade { display: none; }
   .bt-vloader__body { margin-top: 28px; }
 }
+
+/* Parents → Settings → Blocked words (family keyword filter). Chips wrap;
+   spacing uses margins, not flex gap (Chromium 76). */
+.pwords { width: 100%; }
+.pwords__box { padding: 24px; background: var(--deck); border-radius: 16px; }
+.pwords__sub { margin: 0 0 16px; color: var(--mist); font-size: 18px; line-height: 1.4; }
+.pwords__add { max-width: 760px; }
+.pwords__chips { display: flex; flex-wrap: wrap; margin-top: 16px; }
+.pwords__chip {
+  display: inline-flex; align-items: center; margin: 0 10px 10px 0;
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  background: #FFEDD5; color: #9A3412; border: 2px solid #FDBA74;
+  font: 600 17px/1.2 var(--body); outline: none;
+}
+.pwords__chip > * + * { margin-left: 8px; }
+.pwords__x { font-size: 20px; line-height: 1; }
+.pwords__chip:focus, .pwords__chip:hover { box-shadow: var(--pv-ring-orange); }
+.pwords__add { display: flex; align-items: center; }
+.pwords__add > * + * { margin-left: 12px; }
+.pwords__input { flex: 1 1 auto; min-width: 0; }
+.pwords__addbtn { flex: 0 0 auto; }
+.pwords__reset { margin-top: 4px; }
+.pwords__status:empty { display: none; }
+/* Followed channel that fails the kid check (badge only; it keeps playing). */
+.chcard__warn { color: #B45309; font-weight: 700; }
+.chcard--warn { border-color: #FDBA74; }
+@media (max-width: 767px) {
+  .pwords__add { flex-direction: column; align-items: stretch; }
+  .pwords__box { padding: 16px; }
+  .pwords__sub { font-size: 14px; }
+  .pwords__add > * + * { margin-left: 0; margin-top: 10px; }
+}
+.pdash--mobile .pwords__box { padding: 16px; }
+.pdash--mobile .pwords { margin-top: 20px; }
+.pdash--mobile .pwords__sub { font-size: 14px; }
+.pdash--mobile .pwords__chip { font-size: 15px; padding: 6px 12px; }
+/* Same gap above "Blocked words" as between the other Blocked sections. */
+.pdash .parent__blocked { margin-bottom: 0; }
+.pdash .parent__blocked > .parent__status:last-child { margin-bottom: 0; }
+.pdash .pwords { margin-top: 30px; }

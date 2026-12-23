@@ -49,9 +49,9 @@ function plain(method, url, body, headers) {
 
 async function call(handler, req) { const r = res(); await handler(req, r); return r; }
 
-function setup() {
+function setup(kidCheck) {
   const store = memStore();
-  const deps = { store, now: () => NOW };
+  const deps = { store, now: () => NOW, kidCheck: kidCheck || (async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }]))) };
   return {
     store,
     family: familyApi.createHandler(deps),
@@ -444,12 +444,101 @@ test("a device removed from its family cannot save, and a save never releases an
   const famApi = require("../api/_family.cjs");
   const loaded = await famApi.loadFamily(env.store, fam.familyId);
   await call(env.family, signed(owner, "POST", "/api/family?action=remove", { deviceId: other.deviceId }));
-  await assert.rejects(famApi.saveState(env.store, loaded, { added: [{ id: UC(1), name: "x" }], hidden: [] }, auth), (e) => e.code === "unknown_device");
+  const okKid = { kidCheck: async (ids) => Object.fromEntries(ids.map((id) => [id, { ok: true }])) };
+  await assert.rejects(famApi.saveState(env.store, loaded, { added: [{ id: UC(1), name: "x" }], hidden: [] }, auth, okKid), (e) => e.code === "unknown_device");
   assert.deepEqual(await env.store.smembers("bobotv:subscribed"), []);
   // Another save's lock (different token) survives our release.
   const lock = "bobotv:lock:save:" + fam.familyId;
   const origSetNX = env.store.setNX;
   env.store.setNX = async function (k, v, s) { const ok = await origSetNX.call(this, k, v, s); if (k === lock) env.store.map.set(lock, "someone-else"); return ok; };
-  await famApi.saveState(env.store, loaded, { added: [], hidden: [] }, { familyId: fam.familyId, deviceId: owner.deviceId });
+  // A save that lost its lock does not write, and keeps the other save's lock.
+  await assert.rejects(famApi.saveState(env.store, loaded, { added: [], hidden: [] }, { familyId: fam.familyId, deviceId: owner.deviceId }, okKid), (e) => e.code === "busy");
   assert.equal(env.store.map.get(lock), "someone-else");
+});
+
+test("adding a channel that fails the kid check is refused; a channel already followed stays", async () => {
+  const checked = [];
+  const env = setup(async (ids) => { checked.push(...ids); return Object.fromEntries(ids.map((id) => [id, { ok: id !== UC(2), share: id === UC(2) ? 0.2 : 1 }])); });
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const save = (added) => call(env.family, signed(a, "POST", "/api/family?action=save", { added }));
+  assert.equal((await save([{ id: UC(1), name: "kids" }])).code, 200);
+  const bad = await save([{ id: UC(1), name: "kids" }, { id: UC(2), name: "grown-up" }]);
+  assert.equal(bad.code, 400);
+  assert.equal(bad.body.error, "not_for_kids");
+  assert.deepEqual(bad.body.channels, [UC(2)]);
+  // A channel the family already follows is not checked again, even if it would fail now.
+  env.store.map.set("bobotv:kid:" + UC(1), JSON.stringify({ ok: false }));
+  assert.equal((await save([{ id: UC(1), name: "kids" }])).code, 200);
+  assert.deepEqual(checked, [UC(1), UC(2)]);
+});
+
+test("the kid check uses the crawl's verdict, and a save fails closed when YouTube is down", async () => {
+  const env = setup(async () => { throw new Error("quota"); });
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  env.store.map.set("bobotv:videos:" + UC(1), JSON.stringify({ channelName: "one", videos: [], kid: { ok: true } }));
+  const ok = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }] }));
+  assert.equal(ok.code, 200, "a crawled channel needs no YouTube call");
+  const down = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }, { id: UC(3), name: "three" }] }));
+  assert.equal(down.code, 503);
+  assert.equal(down.body.error, "kid_check_unavailable");
+});
+
+test("a family starts with the starter keywords and can change them; the feed hides matches", async () => {
+  const env = setup();
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const fam = (await call(env.family, signed(a, "GET", "/api/family"))).body;
+  assert.ok(fam.keywords.includes("ghost") && fam.keywords.includes("भूत"), "starter list");
+  // Follow first; the channel's verdict turns to "fails" later (badge only).
+  await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }] }));
+  env.store.map.set("bobotv:videos:" + UC(1), JSON.stringify({ channelName: "one", kid: { ok: false }, videos: [
+    { id: "a", title: "Bath Song", text: "bath song a friendly ghost visits" },
+    { id: "b", title: "Dino Dance", text: "dino dance", madeForKids: true },
+    { id: "c", title: "Old cache: Witches Brew" }
+  ] }));
+  let feed = (await call(env.feed, signed(a, "GET", "/api/feed"))).body;
+  assert.deepEqual(feed.pools[0].videos.map((v) => v.id), ["b"]);
+  assert.deepEqual(feed.keywordBlocked.sort(), ["a", "c"], "description and title both match");
+  assert.deepEqual(feed.notForKids, [UC(1)]);
+  assert.equal(feed.pools[0].videos[0].text, undefined, "match text is never sent to a device");
+  assert.equal(feed.pools[0].videos[0].madeForKids, undefined);
+
+  // Save a new list: "dino" only. An older app that sends no keywords keeps it.
+  await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }], keywords: [" Dino ", "dino"] }));
+  await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }] }));
+  assert.deepEqual((await call(env.family, signed(a, "GET", "/api/family"))).body.keywords, ["dino"]);
+  feed = (await call(env.feed, signed(a, "GET", "/api/feed"))).body;
+  assert.deepEqual(feed.pools[0].videos.map((v) => v.id), ["a", "c"]);
+  // An empty list turns the filter off.
+  await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(1), name: "one" }], keywords: [] }));
+  feed = (await call(env.feed, signed(a, "GET", "/api/feed"))).body;
+  assert.equal(feed.pools[0].videos.length, 3);
+});
+
+test("a save may add at most 50 new channels, and uncached kid checks stop at 100 channels a day per family", async () => {
+  let calls = 0;
+  const env = setup(async (ids) => { calls++; return Object.fromEntries(ids.map((id) => [id, { ok: true }])); });
+  const a = device("tv", 1);
+  await startFamily(env, a);
+  const many = Array.from({ length: 51 }, (_, i) => ({ id: UC(100 + i), name: "c" + i }));
+  const big = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: many }));
+  assert.equal(big.code, 409);
+  assert.ok(["too_many_new", "channel_limit"].includes(big.body.error), big.body.error);
+  assert.equal(calls, 0, "refused before any YouTube call");
+  const day = new Date().toISOString().slice(0, 10);
+  const famId = [...env.store.map.keys()].find((k) => k.startsWith("bobotv:family:")).slice("bobotv:family:".length);
+  env.store.map.set("bobotv:kidq:" + famId + ":" + day, "100");
+  const over = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(200), name: "x" }] }));
+  assert.equal(over.code, 429);
+  assert.equal(env.store.map.get("bobotv:kidq:global:" + day), undefined, "a family over its cap leaves the global counter alone");
+  env.store.map.set("bobotv:kidq:" + famId + ":" + day, "0");
+  env.store.map.set("bobotv:kidq:global:" + day, "1000");
+  const globalOver = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(202), name: "z" }] }));
+  assert.equal(globalOver.code, 429, "the global cap applies too");
+  // A cached verdict costs no quota, so that add still works.
+  env.store.map.set("bobotv:kid:" + UC(201), JSON.stringify({ ok: true }));
+  const cached = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(201), name: "y" }] }));
+  assert.equal(cached.code, 200);
 });
