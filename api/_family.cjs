@@ -325,6 +325,9 @@ const SAVE_LOCK_S = 15;
 // uncached channel checks per family per UTC day (each about 3 quota units).
 const MAX_NEW_PER_SAVE = kid.BATCH;
 const KID_CHECKS_PER_DAY = 100;
+// All families together: about 3,000 of the 10,000 daily units, so the
+// daily crawl and search keep their share.
+const KID_CHECKS_GLOBAL_PER_DAY = 1000;
 
 function newChannelIds(fam, next) {
   const had = Object.create(null);
@@ -352,11 +355,20 @@ async function kidCheckNew(store, fam, ids, opts) {
   if (cost) {
     const day = new Date().toISOString().slice(0, 10);
     const key = "bobotv:kidq:" + fam.id + ":" + day;
-    const usedBefore = Number(await store.get(key).catch(function () { return 0; })) || 0;
-    if (usedBefore + cost > KID_CHECKS_PER_DAY) throw new HttpError(429, "rate_limited", { retryAfterSec: 3600 });
-    // Count each uncached channel. KV down: fail open, like /api/search.
-    for (let i = 0; i < cost; i++) await store.incr(key).catch(function () { return 0; });
+    const global = "bobotv:kidq:global:" + day;
+    // Reserve first, then decide on the returned totals (atomic INCR), so
+    // parallel saves cannot pass together. A refused save keeps its
+    // reservation (fails closed). KV down: fail open, like /api/search.
+    let fam_n = 0, all_n = 0;
+    for (let i = 0; i < cost; i++) {
+      fam_n = await store.incr(key).catch(function () { return 0; });
+      all_n = await store.incr(global).catch(function () { return 0; });
+    }
     await store.expire(key, 2 * 86400).catch(function () {});
+    await store.expire(global, 2 * 86400).catch(function () {});
+    if (fam_n > KID_CHECKS_PER_DAY || all_n > KID_CHECKS_GLOBAL_PER_DAY) {
+      throw new HttpError(429, "rate_limited", { retryAfterSec: 3600 });
+    }
   }
   let verdicts;
   try { verdicts = await kid.kidVerdicts(store, ids, opts && opts.kidCheck, Date.now()); }

@@ -532,6 +532,10 @@ test("a save may add at most 50 new channels, and uncached kid checks stop at 10
   env.store.map.set("bobotv:kidq:" + famId + ":" + day, "100");
   const over = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(200), name: "x" }] }));
   assert.equal(over.code, 429);
+  env.store.map.set("bobotv:kidq:" + famId + ":" + day, "0");
+  env.store.map.set("bobotv:kidq:global:" + day, "1000");
+  const globalOver = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(202), name: "z" }] }));
+  assert.equal(globalOver.code, 429, "the global cap applies too");
   // A cached verdict costs no quota, so that add still works.
   env.store.map.set("bobotv:kid:" + UC(201), JSON.stringify({ ok: true }));
   const cached = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(201), name: "y" }] }));
