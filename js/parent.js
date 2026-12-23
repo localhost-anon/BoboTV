@@ -328,7 +328,7 @@ var PDASH_PAGES = {
   Overview: { title: "Controls Overview", sub: "Check watch time and manage approved channels." },
   Channels: { title: "Channel Management", sub: "Add trusted creators or remove channels instantly." },
   Settings: { title: "Safety Dashboard", sub: "Set bedtime limits and daily viewing durations." },
-  Blocked: { title: "Blocked", sub: "Hidden videos and channels you've removed." },
+  Blocked: { title: "Blocked", sub: "Hidden videos, channels and words." },
   Devices: { title: "Devices", sub: "Up to 5 devices share these channels, limits and blocks." }
 };
 
@@ -592,14 +592,17 @@ function showManager(container, opts) {
 
   settings.appendChild(limits);
 
-  // --- Blocked words (family keyword filter, 2026-12-23) ---
+  // --- Blocked words (family keyword filter, 2026-12-23; shown on the Blocked tab) ---
   // A video whose title, description or tags hold one of these words is
   // hidden on every device in the family. Each word is a button: press it to
   // remove it. Changes save at once, like channels.
-  const words = el("div", "pcard pwords");
-  words.appendChild(el("h3", "parent__subtitle", "Blocked words"));
-  words.appendChild(el("p", "pcard__sub",
-    "Hide videos with these words in the title, description or tags. Plurals count too: \"ghost\" also hides \"ghosts\"."));
+  // Same layout as "Blocked videos" above it: a heading, then one panel.
+  const words = el("div", "pwords");
+  words.appendChild(el("h4", "parent__subsubtitle", "Block videos by word"));
+  const wordsBox = el("div", "pwords__box");
+  words.appendChild(wordsBox);
+  wordsBox.appendChild(el("p", "pwords__sub",
+    "Videos with any of these words in the title, description or tags are hidden. Plurals count too: \"ghost\" also hides \"ghosts\"."));
   const chipsBox = el("div", "pwords__chips");
   const addRow = el("div", "pwords__add");
   const wordInput = el("input", "parent__input pwords__input");
@@ -626,17 +629,19 @@ function showManager(container, opts) {
       ? document.activeElement.getAttribute("data-word") : null;
     chipsBox.innerHTML = "";
     const list = currentWords();
-    if (!list.length) chipsBox.appendChild(el("p", "parent__status", "No blocked words. Every video from your channels shows."));
+    if (!list.length) chipsBox.appendChild(el("p", "parent__status", "No words yet. Every video from your channels shows."));
     list.forEach(function (w, i) {
       const chip = el("button", "pwords__chip");
       chip.setAttribute("data-word", w);
       chip.setAttribute("aria-label", "Remove " + w);
       chip.appendChild(el("span", "pwords__word", w));
       chip.appendChild(el("span", "pwords__x", "×"));
-      chip.addEventListener("click", function () {
+      chip.addEventListener("click", function (e) {
         const next = currentWords().filter(function (x) { return x !== w; });
         saveWords(next, "Removed \"" + w + "\".");
-        // Keep remote focus in the chip list after the list redraws.
+        // Remote OK (click with detail 0): keep focus in the chip list after
+        // the redraw. A tap or mouse click does not move focus to a new chip.
+        if (e.detail !== 0) return;
         const chips = chipsBox.querySelectorAll(".pwords__chip");
         (chips[Math.min(i, chips.length - 1)] || wordInput).focus();
       });
@@ -657,16 +662,23 @@ function showManager(container, opts) {
     saveWords(list.concat([w]), "Blocked \"" + w + "\". Matching videos hide after you close Parents.");
   }
   addWordBtn.addEventListener("click", addWord);
-  wordInput.addEventListener("keydown", function (e) { if (e.key === "Enter") addWord(); });
+  wordInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { addWord(); return; }
+    // Remote Right at the end of the text goes to "Add word" (spatial nav
+    // alone picks a nearer chip, because the text box is wide).
+    if ((e.key === "ArrowRight" || e.keyCode === 39) && wordInput.selectionStart === wordInput.value.length) {
+      e.preventDefault();
+      addWordBtn.focus();
+    }
+  });
   resetWords.addEventListener("click", function () { saveWords(DEFAULT_KEYWORDS.slice(), "Starter words restored."); });
   // The add row sits above the chips so the remote reaches the text box with
   // Up from the first chip row (spatial nav scores by centre distance).
-  words.appendChild(addRow);
-  words.appendChild(chipsBox);
-  words.appendChild(resetWords);
-  words.appendChild(wordsStatus);
+  wordsBox.appendChild(addRow);
+  wordsBox.appendChild(chipsBox);
+  wordsBox.appendChild(resetWords);
+  wordsBox.appendChild(wordsStatus);
   renderWords();
-  settings.appendChild(words);
 
   const status = el("p", "parent__status", "");
   const results = el("div", "parent__results");
@@ -690,6 +702,8 @@ function showManager(container, opts) {
   // Blocked tab content
   const blocked = el("div", "parent__blocked");
   tabContents["Blocked"].appendChild(blocked);
+  // Blocked words live on the Blocked tab, after the blocked videos and channels.
+  tabContents["Blocked"].appendChild(words);
 
   // Initialize blocked section on load (appendBlockedSection is hoisted below)
   appendBlockedSection();

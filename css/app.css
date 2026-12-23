@@ -2213,8 +2213,10 @@ html, body {
 
 /* Parents → Settings → Blocked words (family keyword filter). Chips wrap;
    spacing uses margins, not flex gap (Chromium 76). */
-.pwords { align-self: center; width: 100%; max-width: 620px; margin-top: 8px; }
-.pwords .pcard__sub { margin: 0 0 16px; color: var(--pv-ink-soft); }
+.pwords { width: 100%; }
+.pwords__box { padding: 24px; background: var(--deck); border-radius: 16px; }
+.pwords__sub { margin: 0 0 16px; color: var(--mist); font-size: 18px; line-height: 1.4; }
+.pwords__add { max-width: 760px; }
 .pwords__chips { display: flex; flex-wrap: wrap; margin-top: 16px; }
 .pwords__chip {
   display: inline-flex; align-items: center; margin: 0 10px 10px 0;
@@ -2236,5 +2238,15 @@ html, body {
 .chcard--warn { border-color: #FDBA74; }
 @media (max-width: 767px) {
   .pwords__add { flex-direction: column; align-items: stretch; }
+  .pwords__box { padding: 16px; }
+  .pwords__sub { font-size: 14px; }
   .pwords__add > * + * { margin-left: 0; margin-top: 10px; }
 }
+.pdash--mobile .pwords__box { padding: 16px; }
+.pdash--mobile .pwords { margin-top: 20px; }
+.pdash--mobile .pwords__sub { font-size: 14px; }
+.pdash--mobile .pwords__chip { font-size: 15px; padding: 6px 12px; }
+/* Same gap above "Blocked words" as between the other Blocked sections. */
+.pdash .parent__blocked { margin-bottom: 0; }
+.pdash .parent__blocked > .parent__status:last-child { margin-bottom: 0; }
+.pdash .pwords { margin-top: 30px; }

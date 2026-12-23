@@ -168,8 +168,8 @@ A channel the family followed before this check keeps playing. If it fails,
 **Parents → Channels** shows "Not marked for kids", and you decide whether to
 remove it. Age-restricted videos never appear.
 
-**Blocked words hide videos from the channels you follow.** Open
-**Parents → Settings → Blocked words**. The list starts with words such as
+**Block videos by word hides videos from the channels you follow.** Open
+**Parents → Blocked → Block videos by word**. The list starts with words such as
 ghost, witch, zombie, monster, horror and scary, plus bhoot, chudail, भूत and
 चुड़ैल. Add or remove words; the list is shared by every device in the family.
 A word matches whole words and simple plurals in the **title, description and
