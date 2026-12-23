@@ -1,6 +1,9 @@
 // POST /api/report                 (signed) one app error: {type, screen, platform, version}
 //                                  Error type only: no video IDs, titles or watch data.
 //                                  At most 20 per device per day.
+// POST /api/report?action=diag    (signed) a sent report ("Send report" / "Send feedback"):
+//                                  failure reason, video, versions, optional note.
+//                                  Fixed fields only; 30 days; 5 per device per day.
 // POST /api/report?action=review   a blocked device asks for a review: {deviceId, message}
 //                                  Signed when the device is enrolled. A device that was
 //                                  never enrolled (blocked by IP) sends its ID in the body;
@@ -50,6 +53,12 @@ function createHandler(deps) {
         if (n === 1) await store.expire(dayKey, 2 * 86400);
         if (n > REVIEWS_PER_IP_PER_DAY) throw new fam.HttpError(429, "too_many_requests");
         res.status(200).json(await ops.fileAppeal(store, deviceId, body.message, t));
+        return;
+      }
+      if (action === "diag") {
+        const auth = await fam.authenticate(store, req, t);
+        const out = await ops.saveDiag(store, auth.deviceId, parse(req), t);
+        res.status(out.status).json(out.body);
         return;
       }
       const auth = await fam.authenticate(store, req, t);

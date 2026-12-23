@@ -290,8 +290,10 @@ async function stats(store, now, days) {
     });
     rows.push({ day: d, active: countKinds(active), newFamilies: created, joinedDevices: joined, requests: requests, errors: errors });
   }
+  let reports = 0;
+  try { reports = (await store.keys("bobotv:diag:*")).filter(function (k) { return k.indexOf("bobotv:diag:n:") !== 0; }).length; } catch (e) { reports = 0; }
   return {
-    totals: { families: families, devices: countKinds(deviceIds), deviceCount: deviceIds.length },
+    totals: { families: families, devices: countKinds(deviceIds), deviceCount: deviceIds.length, reports: reports },
     activeLast7Days: countKinds(Object.keys(week)),
     activeLast30Days: countKinds(Object.keys(month)),
     days: rows
@@ -365,10 +367,74 @@ async function devices(store, now) {
   return out.sort(function (a, b) { return a.lastSeen < b.lastSeen ? 1 : -1; });
 }
 
+// ---- sent reports ("Send report" / "Send feedback") -----------------------------
+// A parent or child presses one button; the app sends what it knows about the
+// failure. Fields are fixed: anything else in the body is dropped, so a report
+// never holds watch history or favorites. Kept 30 days, 5 per device per day.
+// bobotv:diag:<at>:<rand>   JSON report, 30 days
+// bobotv:diag:n:<deviceId>:<day>   reports today (limit 5)
+const DIAG_TTL_S = 30 * 86400;
+const DIAGS_PER_DAY = 5;
+const DIAG_KINDS = { playback: true, feedback: true };
+const DIAG_TEXT = {
+  reason: 40, stage: 20, videoId: 20, title: 200, channelId: 40, channelName: 100,
+  screen: 20, platform: 10, version: 20, userAgent: 300, viewport: 20, screenSize: 20,
+  connection: 20, note: 500, lastState: 10
+};
+const DIAG_NUM = { elapsedMs: 600000, positionSeconds: 86400 * 2, dpr: 10, attempts: 100 };
+const MAX_RECENT = 20;
+
+function cleanDiag(body) {
+  const b = body && typeof body === "object" ? body : {};
+  const out = { kind: DIAG_KINDS[b.kind] ? b.kind : "feedback" };
+  Object.keys(DIAG_TEXT).forEach(function (k) {
+    const v = cleanText(typeof b[k] === "number" ? String(b[k]) : b[k], DIAG_TEXT[k]);
+    if (v) out[k] = v;
+  });
+  Object.keys(DIAG_NUM).forEach(function (k) {
+    const v = Number(b[k]);
+    if (Number.isFinite(v) && v >= 0) out[k] = Math.min(Math.round(v * 100) / 100, DIAG_NUM[k]);
+  });
+  if (typeof b.online === "boolean") out.online = b.online;
+  if (Array.isArray(b.recent)) {
+    out.recent = b.recent.slice(-MAX_RECENT).map(function (r) {
+      r = r && typeof r === "object" ? r : {};
+      return { at: cleanText(r.at, 30), type: cleanText(r.type, 40), screen: cleanText(r.screen, 20) };
+    }).filter(function (r) { return r.type; });
+  }
+  return out;
+}
+
+async function saveDiag(store, deviceId, body, now) {
+  const d = day(now);
+  const countKey = "bobotv:diag:n:" + deviceId + ":" + d;
+  const n = await store.incr(countKey);
+  if (n === 1) await store.expire(countKey, 2 * 86400);
+  if (n > DIAGS_PER_DAY) return { status: 429, body: { error: "rate_limited" } };
+  const at = new Date(now).toISOString();
+  const id = at.replace(/[^0-9]/g, "").slice(0, 14) + "-" + Math.random().toString(16).slice(2, 8);
+  const rec = Object.assign({ id: id, at: at, deviceId: deviceId, kind: deviceId.slice(0, deviceId.indexOf("-")) }, { report: cleanDiag(body) });
+  await store.setEx("bobotv:diag:" + id, JSON.stringify(rec), DIAG_TTL_S);
+  return { status: 200, body: { ok: true, id: id } };
+}
+
+async function listDiags(store, limit) {
+  const keys = (await store.keys("bobotv:diag:*")).filter(function (k) { return k.indexOf("bobotv:diag:n:") !== 0; });
+  keys.sort().reverse();
+  const out = [];
+  for (const k of keys.slice(0, Math.max(1, Math.min(200, Number(limit) || 50)))) {
+    const raw = await store.get(k);
+    if (!raw) continue;
+    try { out.push(JSON.parse(raw)); } catch (e) { /* skip a broken record */ }
+  }
+  return out;
+}
+
 module.exports = {
   FLAG_AT, REPORTS_PER_DAY, cleanText, IP_BLOCK_S, DEVICE_TTL_S, MAX_APPEAL,
   isBlocked, ipBlocked, block, unblock, forgetCache,
   fileAppeal, appealStatus, listAppeals,
   record, withOps, appError,
-  stats, errors, flagged, deviceInfo, devices
+  stats, errors, flagged, deviceInfo, devices,
+  DIAG_TTL_S, DIAGS_PER_DAY, cleanDiag, saveDiag, listDiags
 };

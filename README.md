@@ -482,8 +482,15 @@ environment variable) in `.env`, then:
 ./bobo device tv-1a2b         # one device, by ID or a unique prefix
 ./bobo block tv-1a2b "reason" # refuse every call; its last IP cannot create or join for 7 days
 ./bobo reviews       # review requests that blocked devices sent from the app
+./bobo reports       # sent reports: failure reason, video, versions, recent errors, note
 ./bobo unblock tv-1a2b
 ```
+
+When a video does not play, the app shows **Retry**, **Send report** and
+**Back**. One press of **Send report** sends the failure reason (for example
+`yt_150` or `timeout_buffering`), the video, the device details and the last 20
+app errors. Parents also has **Send feedback** with an optional note. Read them
+with `./bobo reports`; `./bobo stats` shows the count.
 
 Every API call except create and join is signed with the device's own key and
 names its device ID in `x-bobo-device`, so a block cannot be dodged by sending

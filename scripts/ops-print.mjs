@@ -24,7 +24,8 @@ process.stdin.on("end", () => {
   if (action === "stats") {
     console.log(`Families: ${j.totals.families}    Devices: ${j.totals.deviceCount} (${k(j.totals.devices)})`);
     console.log(`Active, last 7 days:  ${k(j.activeLast7Days)}`);
-    console.log(`Active, last 30 days: ${k(j.activeLast30Days)}\n`);
+    console.log(`Active, last 30 days: ${k(j.activeLast30Days)}`);
+    console.log(`Sent reports, last 30 days: ${j.totals.reports || 0} (see \`bobo reports\`)\n`);
     console.log(pad("day", 12) + pad("active", 22) + pad("new families", 18) + pad("joined", 16) + pad("requests", 10) + "errors");
     for (const d of j.days) {
       const a = d.active, n = d.newFamilies, jn = d.joinedDevices;
@@ -55,6 +56,21 @@ process.stdin.on("end", () => {
   } else if (action === "reviews") {
     if (!j.reviews.length) console.log("No open review requests.");
     for (const r of j.reviews) console.log(`${r.at.slice(0, 16).replace("T", " ")}  ${r.kind}  ${r.deviceId}\n    ${r.message || "(no note)"}`);
+  } else if (action === "diags") {
+    if (!j.reports.length) console.log("No sent reports in the last 30 days.");
+    const order = ["reason", "stage", "lastState", "elapsedMs", "attempts", "videoId", "title", "channelName", "channelId",
+      "positionSeconds", "note", "screen", "platform", "version", "viewport", "screenSize", "dpr", "online", "connection", "userAgent"];
+    for (const r of j.reports) {
+      const b = r.report || {};
+      console.log(`── ${r.at.slice(0, 19).replace("T", " ")} UTC  ${b.kind}  ${r.kind}  ${r.deviceId}  (${r.id})`);
+      for (const f of order) if (b[f] !== undefined && b[f] !== "") console.log("   " + pad(f, 16) + b[f]);
+      if (b.videoId) console.log("   " + pad("watch", 16) + "https://www.youtube.com/watch?v=" + b.videoId);
+      if (b.recent && b.recent.length) {
+        console.log("   recent errors:");
+        for (const e of b.recent) console.log("     " + pad((e.at || "").slice(0, 19).replace("T", " "), 21) + e.type + " " + (e.screen || ""));
+      }
+    }
+    console.log(`\n${j.reports.length} reports shown. Reports are kept for 30 days.`);
   } else {
     console.log(JSON.stringify(j, null, 2));
   }

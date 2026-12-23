@@ -99,3 +99,32 @@ test("the error reporter sends the type only, once per 10 minutes, at most 10 pe
   assert.equal(platformOf("web"), "web");
   assert.equal(platformOf("atv"), "androidtv");
 });
+
+test("the reporter keeps the last 20 errors for a sent report", async () => {
+  const { createReporter, recentErrors } = await import("../js/report.js");
+  const data = {};
+  const storage = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = v; } };
+  let t = Date.parse("2026-12-23T10:00:00Z");
+  const report = createReporter({ send: () => Promise.resolve(), now: () => t, storage });
+  for (let i = 0; i < 25; i++) { report("err_" + i, "home"); t += 1000; }
+  const list = recentErrors(storage);
+  assert.equal(list.length, 20, "only the last 20 are kept, sent or not");
+  assert.equal(list[0].type, "err_5");
+  assert.equal(list[19].type, "err_24");
+});
+
+test("buildDiag holds the failure and device details and no watch data", async () => {
+  const { buildDiag } = await import("../js/report.js");
+  const body = buildDiag("playback",
+    { platform: "tizen", version: "1.1.0", userAgent: "UA", width: 1920, height: 1080, screenWidth: 1920, screenHeight: 1080, dpr: 1, online: true, connection: "wifi", screen: "player", recent: [{ type: "x" }] },
+    { reason: "yt_150", stage: "player", videoId: "abc", title: "Dino", channelName: "Dinos", elapsedMs: 900, attempts: 2 });
+  assert.equal(body.kind, "playback");
+  assert.equal(body.reason, "yt_150");
+  assert.equal(body.viewport, "1920x1080");
+  assert.equal(body.attempts, 2);
+  assert.equal(body.note, undefined);
+  const fb = buildDiag("other", {}, null, "Sound is low");
+  assert.equal(fb.kind, "feedback");
+  assert.equal(fb.note, "Sound is low");
+  assert.equal(fb.reason, undefined);
+});

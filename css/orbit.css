@@ -545,6 +545,12 @@
   font: 600 26px/1.4 var(--body); cursor: pointer; outline: none;
 }
 .playback-error button + button { margin-left: 22px; }
+@media (max-width: 767px) {
+  .playback-error h2 { font-size: 30px; margin: 20px 0 24px; }
+  .playback-error__actions { flex-direction: column; align-items: stretch; width: 100%; max-width: 320px; }
+  .playback-error button { padding: 12px 24px; font-size: 18px; }
+  .playback-error button + button { margin-left: 0; margin-top: 12px; }
+}
 .quick-block__panel { background: var(--deck); color: var(--moon); border: 2px solid #42496d; }
 .quick-block__title { font-weight: 700; }
 .quick-block__meta { color: var(--mist); word-break: break-word; }

@@ -10,7 +10,7 @@ import { getIdentity, createSigner, enrollmentBody, defaultDeviceName } from "./
 import { pullDeviceData, pushDeviceData, PUSH_EVERY_MS } from "./devicesync.js";
 import { runSetup } from "./setup.js";
 import { isBlockedReply, showBlocked } from "./blocked.js";
-import { createReporter, platformOf, APP_VERSION } from "./report.js";
+import { createReporter, platformOf, APP_VERSION, buildDiag, recentErrors } from "./report.js";
 import { showLoading, hideLoading, showFeedLoader } from "./loading.js";
 import { createAppendFeed } from "./appendfeed.js";
 import { isLetterboxed } from "./feed.js";
@@ -425,18 +425,38 @@ function startVideo(video, source, offset) {
       const ended = videos.get(id);
       if (ended) recordProgress(window.localStorage, ended, ended.durationSeconds || 0, Date.now(), { finished: true });
     },
-    onError: function (id, snapshot) {
-      reportError("player_error", "player");
+    onError: function (id, snapshot, info) {
+      const why = (info && info.reason) || "unknown";
+      // The anonymous count gets the reason code only, no video ID.
+      reportError("player_" + why, "player");
       closeStillWatching();
       const retryVideo = videos.get(id) || video;
       const retryOffset = snapshot && snapshot.videoId === retryVideo.id ? snapshot.positionSeconds :
         (retryVideo.id === video.id ? offset : 0);
-      showPlaybackError(function () { startVideo(retryVideo, source, retryOffset); });
+      failedAttempts = failedVideoId === retryVideo.id ? failedAttempts + 1 : 1;
+      failedVideoId = retryVideo.id;
+      const failure = {
+        reason: why,
+        stage: info && info.stage,
+        lastState: info && info.lastState,
+        elapsedMs: info && info.elapsedMs,
+        attempts: failedAttempts,
+        videoId: retryVideo.id,
+        title: retryVideo.title,
+        channelId: retryVideo.channelId,
+        channelName: retryVideo.channelName,
+        positionSeconds: snapshot && snapshot.positionSeconds
+      };
+      showPlaybackError(function () { startVideo(retryVideo, source, retryOffset); }, failure);
     }
   });
 }
 
-function showPlaybackError(retry) {
+// Failed starts of the same video in a row, for a sent report.
+let failedVideoId = "";
+let failedAttempts = 0;
+
+function showPlaybackError(retry, failure) {
   playerEl.innerHTML = "";
   const panel = document.createElement("div");
   panel.className = "playback-error";
@@ -455,6 +475,7 @@ function showPlaybackError(retry) {
     actions.appendChild(button);
   }
   add("Retry", retry);
+  if (failure) add("Send report", function (e) { sendReportFrom(e.currentTarget, "playback", failure, ""); });
   add("Back", closePlayerToReturn);
   playerEl.appendChild(panel);
   actions.firstChild.focus();
@@ -1018,9 +1039,11 @@ function handleKeydown(e) {
     }
     if (arrow) {
       e.preventDefault();
-      const buttons = surface.querySelectorAll("button");
+      const buttons = Array.prototype.slice.call(surface.querySelectorAll("button"));
       const forward = arrow === "ArrowRight" || arrow === "ArrowDown";
-      buttons[forward ? 1 : 0].focus();
+      const at = buttons.indexOf(document.activeElement);
+      const next = Math.max(0, Math.min(buttons.length - 1, at + (forward ? 1 : -1)));
+      if (buttons[next]) buttons[next].focus();
     }
     return;
   }
@@ -1149,7 +1172,8 @@ function openParentScreen() {
     },
     suggested: suggestedChannels,
     onLimitsChanged: checkLimits,
-    persist: persistChannels
+    persist: persistChannels,
+    sendFeedback: function (note) { return sendDiag("feedback", null, note); }
   });
 }
 
@@ -1200,13 +1224,53 @@ function sendReview(message) {
   }).catch(function () { return { ok: false, status: 0, body: null }; });
 }
 
+// A sent report: one press sends the failure and device details
+// (js/report.js buildDiag). The button shows the result in its own label, so
+// focus stays on it on the TV.
+function diagEnv() {
+  const nav = typeof navigator !== "undefined" ? navigator : {};
+  const conn = nav.connection || {};
+  const scr = window.screen || {};
+  let recent = [];
+  try { recent = recentErrors(window.localStorage); } catch (e) { recent = []; }
+  return {
+    platform: platformOf(identity && identity.kind),
+    version: APP_VERSION,
+    userAgent: nav.userAgent || "",
+    width: window.innerWidth, height: window.innerHeight,
+    screenWidth: scr.width, screenHeight: scr.height,
+    dpr: window.devicePixelRatio || 1,
+    online: nav.onLine !== false,
+    connection: conn.effectiveType || conn.type || "",
+    screen: currentScreen(),
+    recent: recent
+  };
+}
+function sendDiag(kind, failure, note) {
+  return apiRequest("/api/report?action=diag", { method: "POST", body: buildDiag(kind, diagEnv(), failure, note) })
+    .then(function (res) { return { ok: !!res.ok, status: res.status }; },
+      function () { return { ok: false, status: 0 }; });
+}
+function sendReportFrom(button, kind, failure, note) {
+  const state = button.getAttribute("data-state");
+  if (state === "busy" || state === "sent") return;
+  button.setAttribute("data-state", "busy");
+  button.textContent = "Sending…";
+  sendDiag(kind, failure, note).then(function (r) {
+    button.setAttribute("data-state", r.ok ? "sent" : "");
+    button.textContent = r.ok ? "Report sent ✓"
+      : r.status === 429 ? "Too many reports today" : "Not sent. Try again";
+  });
+}
+
 // App error reports: error type only (js/report.js).
 let reportError = function () { return false; };
 function startErrorReports() {
   reportError = createReporter({
     send: function (body) { return apiRequest("/api/report", { method: "POST", body: body }); },
     platform: platformOf(identity && identity.kind),
-    version: APP_VERSION
+    version: APP_VERSION,
+    storage: window.localStorage
   });
   window.addEventListener("error", function () { reportError("js_error", currentScreen()); });
   window.addEventListener("unhandledrejection", function () { reportError("js_rejection", currentScreen()); });
