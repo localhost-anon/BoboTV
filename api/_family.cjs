@@ -359,16 +359,16 @@ async function kidCheckNew(store, fam, ids, opts) {
     // Reserve first, then decide on the returned totals (atomic INCR), so
     // parallel saves cannot pass together. A refused save keeps its
     // reservation (fails closed). KV down: fail open, like /api/search.
-    let fam_n = 0, all_n = 0;
-    for (let i = 0; i < cost; i++) {
-      fam_n = await store.incr(key).catch(function () { return 0; });
-      all_n = await store.incr(global).catch(function () { return 0; });
-    }
+    // The family counter comes first: a family over its own cap never adds
+    // to the shared global counter, so it cannot use up the others' share.
+    let famN = 0;
+    for (let i = 0; i < cost; i++) famN = await store.incr(key).catch(function () { return 0; });
     await store.expire(key, 2 * 86400).catch(function () {});
+    if (famN > KID_CHECKS_PER_DAY) throw new HttpError(429, "rate_limited", { retryAfterSec: 3600 });
+    let allN = 0;
+    for (let j = 0; j < cost; j++) allN = await store.incr(global).catch(function () { return 0; });
     await store.expire(global, 2 * 86400).catch(function () {});
-    if (fam_n > KID_CHECKS_PER_DAY || all_n > KID_CHECKS_GLOBAL_PER_DAY) {
-      throw new HttpError(429, "rate_limited", { retryAfterSec: 3600 });
-    }
+    if (allN > KID_CHECKS_GLOBAL_PER_DAY) throw new HttpError(429, "rate_limited", { retryAfterSec: 3600 });
   }
   let verdicts;
   try { verdicts = await kid.kidVerdicts(store, ids, opts && opts.kidCheck, Date.now()); }

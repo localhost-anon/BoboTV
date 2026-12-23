@@ -532,6 +532,7 @@ test("a save may add at most 50 new channels, and uncached kid checks stop at 10
   env.store.map.set("bobotv:kidq:" + famId + ":" + day, "100");
   const over = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(200), name: "x" }] }));
   assert.equal(over.code, 429);
+  assert.equal(env.store.map.get("bobotv:kidq:global:" + day), undefined, "a family over its cap leaves the global counter alone");
   env.store.map.set("bobotv:kidq:" + famId + ":" + day, "0");
   env.store.map.set("bobotv:kidq:global:" + day, "1000");
   const globalOver = await call(env.family, signed(a, "POST", "/api/family?action=save", { added: [{ id: UC(202), name: "z" }] }));
