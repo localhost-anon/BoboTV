@@ -22,6 +22,8 @@ import { recordProgress, listInterrupted, reachedEnd, getProgress, isInterrupted
 import { filterShorts, isShort } from "./shorts.js";
 import { toggleSaved, isSaved, listSaved } from "./saved.js";
 import { channelPlaylist } from "./playlist.js";
+import { nextUpItem } from "./upnext.js";
+import { refusalStep, isRefusal, loadRefused, markRefused } from "./refused.js";
 import { defaultConfig, resetIfNewDay, accrue, evaluate, minutesUntilLimit, grantOverride, overrideRemaining } from "./limits.js";
 import { createStillWatching } from "./stillwatching.js";
 import { createHousehold } from "./household.js";
@@ -394,7 +396,7 @@ function childFilter() {
   if (languageBlockedIds === null) languageBlockedIds = loadLanguageBlocked(storage);
   if (keywordBlockedIds === null) keywordBlockedIds = loadKeywordBlocked(storage);
   const allowed = videoAllowed(effectiveChannels(bakedChannels, storage), loadBlockedVideos(storage),
-    languageBlockedIds.concat(keywordBlockedIds));
+    languageBlockedIds.concat(keywordBlockedIds, loadRefused(storage, Date.now())));
   const re = familyKeywordRe(storage);
   return function (video) {
     return allowed(video) && !isShort(video) && !(re && keywordMatches(re, video.title));
@@ -414,7 +416,16 @@ function onSelect(video, kind) {
   startVideo(video, "feed", offset);
 }
 
-function startVideo(video, source, offset) {
+// Channels whose playlist YouTube refused: their videos play one by one.
+let soloChannels = {};
+// Refused videos in a row. A video that plays sets it back to 0.
+let refusedInRow = 0;
+// A video was hidden while the player was open: draw Home again on return.
+let refusedDirty = false;
+
+// auto: "" = the child picked the video, "ended" = the video before it ended
+// (one-by-one play), "skip" = the video before it was refused.
+function startVideo(video, source, offset, auto) {
   if (!checkLimits()) return;
   const allowed = childFilter();
   if (!allowed(video)) {
@@ -428,29 +439,70 @@ function startVideo(video, source, offset) {
     : poolContaining(feedPools, video.id).filter(allowed);
   const ids = channelPlaylist([pool], video.id);
   const videos = new Map(pool.concat([video]).map(function (v) { return [v.id, v]; }));
+  const upNext = upNextFromPool(pool, ids);
+  const solo = !!soloChannels[video.channelId];
+  const listIds = solo ? [video.id] : ids;
+  let countAdvance = auto === "ended";
   playerReturn = source;
-  stillWatching.onManualPick();
+  if (!auto) {
+    stillWatching.onManualPick();
+    refusedInRow = 0;
+  }
   playerVideos = videos;
-  openPlayer(playerEl, video.id, ids, {
+  openPlayer(playerEl, video.id, listIds, {
     startSeconds: offset,
     video: { id: video.id, title: video.title, thumbnail: video.thumbnail },
     canPlay: function (id) { return videos.has(id) && childFilter()(videos.get(id)); },
-    upNext: upNextFromPool(pool, ids),
+    upNext: upNext,
     onAdvance: stillWatching.onAdvance,
+    onPlaying: function () {
+      refusedInRow = 0;
+      // One-by-one play: count the move to this video as an auto-advance.
+      if (countAdvance) { countAdvance = false; stillWatching.onAdvance(); }
+    },
     onClose: closePlayerToReturn,
     onProgress: saveSnapshot,
     onVideoEnd: function (id) {
       const ended = videos.get(id);
       if (ended) recordProgress(window.localStorage, ended, ended.durationSeconds || 0, Date.now(), { finished: true });
+      // Without a playlist YouTube does not move on: the app opens the next video.
+      if (listIds.length <= 1) {
+        const next = nextUpItem(upNext, id);
+        if (next && videos.get(next.id)) startVideo(videos.get(next.id), source, 0, "ended");
+      }
     },
     onError: function (id, snapshot, info) {
       const why = (info && info.reason) || "unknown";
       // The anonymous count gets the reason code only, no video ID.
       reportError("player_" + why, "player");
-      closeStillWatching();
       const retryVideo = videos.get(id) || video;
       const retryOffset = snapshot && snapshot.videoId === retryVideo.id ? snapshot.positionSeconds :
         (retryVideo.id === video.id ? offset : 0);
+      const step = refusalStep(why, listIds.length > 1, refusedInRow);
+      if (step === "solo") {
+        // One private video in a playlist makes YouTube refuse the whole
+        // list. Open the same video alone, with no message.
+        soloChannels[retryVideo.channelId] = true;
+        startVideo(retryVideo, source, retryOffset, auto || "skip");
+        return;
+      }
+      let canRetry = true;
+      if (isRefusal(why)) {
+        // Refused alone: hide it on this device for 24 hours. The channel's
+        // playlist gets a new try without this video.
+        markRefused(window.localStorage, retryVideo.id, Date.now());
+        refusedInRow += 1;
+        refusedDirty = true;
+        canRetry = false;
+        delete soloChannels[retryVideo.channelId];
+        const next = step === "skip" ? nextUpItem(upNext, retryVideo.id) : null;
+        const nextVideo = next && videos.get(next.id);
+        if (nextVideo && childFilter()(nextVideo)) {
+          startVideo(nextVideo, source, 0, auto || "skip");
+          return;
+        }
+      }
+      closeStillWatching();
       failedAttempts = failedVideoId === retryVideo.id ? failedAttempts + 1 : 1;
       failedVideoId = retryVideo.id;
       const failure = {
@@ -465,7 +517,7 @@ function startVideo(video, source, offset) {
         channelName: retryVideo.channelName,
         positionSeconds: snapshot && snapshot.positionSeconds
       };
-      showPlaybackError(function () { startVideo(retryVideo, source, retryOffset); }, failure);
+      showPlaybackError(canRetry ? function () { startVideo(retryVideo, source, retryOffset); } : null, failure);
     }
   });
 }
@@ -492,7 +544,7 @@ function showPlaybackError(retry, failure) {
     button.addEventListener("click", action);
     actions.appendChild(button);
   }
-  add("Retry", retry);
+  if (retry) add("Retry", retry);
   if (failure) add("Send report", function (e) { sendReportFrom(e.currentTarget, "playback", failure, ""); });
   add("Back", closePlayerToReturn);
   playerEl.appendChild(panel);
@@ -691,6 +743,10 @@ function stopPlayer() {
 
 function closePlayerToReturn() {
   stopPlayer();
+  if (refusedDirty) {
+    refusedDirty = false;
+    rerenderFeedFromCache();
+  }
   returnFromPlayer();
 }
 

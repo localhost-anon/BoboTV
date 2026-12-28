@@ -371,6 +371,7 @@ export function openPlayer(container, videoId, playlistIds, options) {
     current.id = id;
     current.played = true;
     current.lastSave = Date.now();
+    if (opts.onPlaying) opts.onPlaying(id);
     if (advanced && opts.onAdvance) opts.onAdvance();
   }
   watchStartup();

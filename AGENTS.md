@@ -72,6 +72,20 @@ README "Kid safety checks" has the user view. Keep these rules:
 - Captions are not possible: the YouTube Data API does not return captions
   for other people's videos.
 
+## Refused videos (YouTube errors 100, 101, 150)
+- One private video in the `playlist` player parameter makes YouTube refuse
+  the whole list. A new list plays once; each later request fails with error
+  150 on the first video. The video alone still plays.
+- `js/refused.js` (pure) decides the next step; `startVideo` in `js/app.js`
+  runs it. Refused with a playlist: open the same video without a playlist
+  (the channel then plays one by one, and the app opens each next video).
+  Refused alone: hide the video for 24 hours (`bobotv.refused`, this device
+  only) and play the next one. The third refusal in a row shows the panel.
+- The crawl (`api/_youtube.cjs playable`) drops `privacyStatus: private` and
+  `embeddable: false`.
+- YouTube refuses these videos on a bare-IP origin such as `127.0.0.1`. Test
+  the real player on `http://localhost:<port>`.
+
 ## Secrets and safety
 - Never commit `config/runtime.js`, `.env`, `.vercel/`, `dist-web/`, API
   keys or signing files. `./bobo secrets` scans the tree.

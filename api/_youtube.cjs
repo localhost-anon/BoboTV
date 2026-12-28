@@ -22,6 +22,13 @@ function ageRestricted(contentDetails) {
   return !!(r && r.ytRating === "ytAgeRestricted");
 }
 
+// A private video, or one whose owner turned off embedding, cannot play in
+// the app. A private video in a playlist also makes the YouTube player refuse
+// the whole playlist (error 150), so it must not stay in a channel's list.
+function playable(status) {
+  return !(status && (status.privacyStatus === "private" || status.embeddable === false));
+}
+
 function uploadsPlaylistId(channelId) {
   // A channel's uploads playlist is its id with the 2nd char C -> U (UC.. -> UU..).
   return channelId && channelId.length > 1 ? "UU" + channelId.slice(2) : channelId;
@@ -128,7 +135,7 @@ async function crawlChannel(channelId, opts) {
       durMap[it.id] = parseISODuration(it.contentDetails && it.contentDetails.duration);
       extra[it.id] = { madeForKids: !!(it.status && it.status.madeForKids), text: kw.matchText(it.snippet) };
       flags.push(extra[it.id].madeForKids);
-      if (languageAllowed(it.snippet) && !ageRestricted(it.contentDetails)) allowedLang[it.id] = true;
+      if (languageAllowed(it.snippet) && !ageRestricted(it.contentDetails) && playable(it.status)) allowedLang[it.id] = true;
     });
   }
   // The channel flag only feeds the "Not marked for kids" badge, so a failed
@@ -146,7 +153,7 @@ async function crawlChannel(channelId, opts) {
   });
   // languageBlocked lets the client hide these ids in Favorites and Continue
   // watching, which keep their own copy of a video. It holds every id the
-  // crawl removed: wrong language or age-restricted.
+  // crawl removed: wrong language, age-restricted, private or not embeddable.
   var languageBlocked = ids.filter(function (id) { return !allowedLang[id]; });
   return { channelName: channelName, crawledAt: new Date().toISOString(),
     videos: mapVideos(allowedItems, statsMap, channelName, durMap, extra), languageBlocked: languageBlocked,
