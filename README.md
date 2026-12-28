@@ -533,7 +533,15 @@ environment variable) in `.env`, then:
 ./bobo unblock tv-1a2b
 ```
 
-When a video does not play, the app shows **Retry**, **Send report** and
+When YouTube refuses a video (player errors 100, 101 and 150), the app does
+not stop. One private video in a channel's playlist makes YouTube refuse the
+whole playlist, so the app first opens the same video again without a playlist.
+A video that is refused alone is hidden on that device for 24 hours and the
+next video plays. After 3 refused videos in a row the app shows the error
+panel. The crawl also drops private videos and videos that do not allow
+embedding.
+
+For other failures the app shows **Retry**, **Send report** and
 **Back**. One press of **Send report** sends the failure reason (for example
 `yt_150` or `timeout_buffering`), the video, the device details and the last 20
 app errors. Parents also has **Send feedback** with an optional note. Read them

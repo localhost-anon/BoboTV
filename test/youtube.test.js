@@ -225,3 +225,23 @@ test("kidVerdicts checks in batches of 50 and never caches an id the check did n
   assert.equal(store.map.has("bobotv:kid:" + ids[5]), false, "no sticky fail");
   assert.equal(store.map.has("bobotv:kid:" + ids[59]), true);
 });
+
+test("crawlChannel drops private videos and videos that do not allow embedding", async () => {
+  const fetchFn = async (url) => {
+    if (url.indexOf("/videos") !== -1) {
+      return { ok: true, json: async () => ({ items: [
+        { id: "ok", snippet: { title: "Plays" }, status: { madeForKids: true, privacyStatus: "public", embeddable: true }, contentDetails: { duration: "PT1M" } },
+        { id: "priv", snippet: { title: "Private" }, status: { madeForKids: true, privacyStatus: "private", embeddable: true }, contentDetails: { duration: "PT1M" } },
+        { id: "noembed", snippet: { title: "No embed" }, status: { madeForKids: true, privacyStatus: "public", embeddable: false }, contentDetails: { duration: "PT1M" } },
+        { id: "plain", snippet: { title: "No status fields" }, status: { madeForKids: true }, contentDetails: { duration: "PT1M" } }
+      ] }) };
+    }
+    if (url.indexOf("/channels") !== -1) return { ok: true, json: async () => ({ items: [{ id: "UCabc", status: { madeForKids: true } }] }) };
+    return { ok: true, json: async () => ({ items: ["ok", "priv", "noembed", "plain", "gone"].map((id) => (
+      { snippet: { title: id, resourceId: { videoId: id }, channelTitle: "C" } })) }) };
+  };
+  const out = await yt.crawlChannel("UCabc", { fetchFn, apiKey: "k" });
+  assert.deepEqual(out.videos.map((v) => v.id), ["ok", "plain"]);
+  // "gone" is a video that YouTube did not return (deleted, or private for others).
+  assert.deepEqual(out.languageBlocked, ["priv", "noembed", "gone"]);
+});
