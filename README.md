@@ -42,6 +42,13 @@
   <a href="docs/media/bobo-tv.mp4"><strong>▶ Watch Bobo TV in action · 1 min 40 sec</strong></a> · MP4 · 720p · English voiceover and optional captions
 </p>
 
+**Quick install**
+
+- **Android phone, tablet or TV:** download the APK from the [latest release](https://github.com/localhost-anon/BoboTV/releases/latest) and open it.
+- **iPhone, iPad or browser:** open [bobotv.pscloud.dev](https://bobotv.pscloud.dev).
+- **Samsung TV:** follow the [Samsung TV steps](#samsung-tv).
+- **Your own server:** follow [Self-hosting](#self-hosting).
+
 **In the video**
 
 | Time | What you’ll see |
