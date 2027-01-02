@@ -1,5 +1,5 @@
 plugins {
-    id 'com.android.application' version '8.9.1'
+    id 'com.android.application' version '9.5.3'
 }
 
 // Release signing comes only from the environment, never from files in the
